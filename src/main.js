@@ -1,0 +1,282 @@
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { buildScene, logo } from './scene.js';
+import { P, NODES, FX, NODE_FX, T, CUR, WHATSAPP } from './data.js';
+
+const $ = s => document.querySelector(s), clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, mix = (a, b, t) => a + (b - a) * t, smooth = t => t * t * (3 - 2 * t);
+const reduce = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('bascota.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('bascota.' + k, JSON.stringify(v)); } catch {} } };
+let lang = store.get('lang', 'ar') === 'en' ? 'en' : 'ar';
+const t = () => T[lang];
+
+/* ---------- 3D ---------- */
+const cv = $('#cv');
+let renderer, scene, camera, S, sun, hemi, dirty = true;
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+// [position, yaw, pitch, vertical fov]
+const look3 = (p, q) => { const d = q.clone().sub(p); return [p, Math.atan2(-d.x, -d.z), Math.atan2(d.y, Math.hypot(d.x, d.z))]; };
+const K = [
+  { s: 0, ...pose(V(0, 30, 2.01), V(0, 0, 2), 34) },
+  { s: 1, ...pose(V(0, 17.5, 20), V(0, 0, 1.2), 36) },
+  { s: 2, ...pose(V(0, 2.9, 15.6), V(0, 2.25, 6), 44) },
+  { s: 2.5, ...pose(V(0, 2.7, 8), V(1.6, 1.6, 3), 52) },
+  { s: 3, ...pose(V(.3, 3.1, 3.3), V(7.6, 1.35, 2.9), 54) },
+  { s: 4, ...pose(V(-.3, 3.1, 3.3), V(-7.6, 1.35, 2.9), 54) },
+  { s: 5, ...pose(V(-4, 3.3, 1.5), V(-4.2, 1.1, -4.6), 54) },
+  { s: 5.5, ...pose(V(0, 3.4, 1.3), V(0, 1.2, -4.6), 56) },
+  { s: 6, ...pose(V(4, 3.3, 1.5), V(4.1, 1.2, -4.8), 54) },
+];
+function pose(p, q, fov) { const [, yaw, pitch] = look3(p, q); return { p, q, yaw, pitch, fov }; }
+function camAt(s) {
+  let i = 0; while (i < K.length - 2 && K[i + 1].s <= s) i++;
+  const a = K[i], b = K[i + 1], u = clamp((s - a.s) / (b.s - a.s)), e = smooth(u);
+  return { p: a.p.clone().lerp(b.p, e), q: a.q.clone().lerp(b.q, e), yaw: a.yaw + Math.atan2(Math.sin(b.yaw - a.yaw), Math.cos(b.yaw - a.yaw)) * e, pitch: mix(a.pitch, b.pitch, e), fov: mix(a.fov, b.fov, e) };
+}
+
+/* ---------- state ---------- */
+let pos = 1, tw = null, vel = 0, W = 1, H = 1;
+const look = { x: 0, y: 0, tx: 0, ty: 0 }, mouse = { x: 0, y: 0 }, keys = {};
+const on = {}, val = {}; FX.forEach(f => { on[f.id] = true; val[f.id] = 1; });
+const near = () => Math.round(pos);
+const settled = () => !tw && Math.abs(vel) < .01 && Math.abs(pos - near()) < .002;
+
+function size() {
+  W = innerWidth; H = innerHeight; if (!renderer) return;
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, Math.min(W, H) < 700 ? 1.75 : 2)); renderer.setSize(W, H, false); dirty = true;
+}
+function placeCamera() {
+  const c = camAt(pos), asp = W / H, over = clamp(2 - pos);
+  camera.aspect = asp;
+  // tall screens: overview backs away to fit the house, rooms widen the lens
+  let fov = c.fov; const p = c.p;
+  if (asp < 1.5) {
+    const need = Math.max(1, (pos < 2 ? 1.5 : 1.25) / asp);
+    fov = 2 * Math.atan(Math.tan(c.fov * Math.PI / 360) * mix(Math.min(need, 1.75), 1, over)) * 180 / Math.PI;
+    p.sub(c.q).multiplyScalar(mix(1, Math.max(1, 1.22 / asp), over)).add(c.q);
+  }
+  camera.fov = Math.min(fov, 84);
+  if (pos < 1.99) { // overview: drag orbits the house
+    const d = p.clone().sub(c.q), sph = new THREE.Spherical().setFromVector3(d);
+    sph.theta += look.x * over; sph.phi = clamp(sph.phi + look.y * over, .02, 1.3);
+    camera.position.setFromSpherical(sph).add(c.q);
+    camera.lookAt(c.q);
+    if (pos > 1) { const free = camera.quaternion.clone(); camera.rotation.set(c.pitch, c.yaw, 0, 'YXZ'); camera.quaternion.slerp(free, over); }
+  } else { camera.position.copy(p); camera.rotation.set(clamp(c.pitch + look.y, -1.2, .5), c.yaw + look.x, 0, 'YXZ'); }
+  // shift the picture so the headline does not sit on the house
+  if (W > 820 && pos < 2) camera.setViewOffset(W, H, (lang === 'ar' ? 1 : -1) * W * .07 * over, -H * .02, W, H); else camera.clearViewOffset();
+  camera.updateProjectionMatrix();
+}
+
+const day = new THREE.Color(0xefe3cd), night = new THREE.Color(0x1d1a2b), sky = new THREE.Color();
+function applyFx(shadows = true) {
+  const L = val.light;
+  sky.copy(night).lerp(day, L); scene.background = sky;
+  hemi.intensity = mix(.28, .42, L); scene.environmentIntensity = mix(.07, .3, L); hemi.color.set(0x8f9bd0).lerp(new THREE.Color(0xfff4e0), L);
+  sun.intensity = mix(.3, 2.0, L); sun.color.set(0x8ea4e8).lerp(new THREE.Color(0xffedd0), L);
+  for (const n of S.neon) { const m = n.m; if (n.map) { m.emissive.set(0xffffff); m.emissiveMap = m.map; m.emissiveIntensity = val.neon * mix(.75, .2, L); } else m.emissiveIntensity = n.i * val.neon; if (!n.map) m.color.set(val.neon > .5 ? 0xffc0a0 : 0x8a6a66); }
+  for (const b of S.bulbs) b.m.emissiveIntensity = b.i * (b.always ? 1 : val.lamp);
+  for (const p of S.points) p.l.intensity = p.i * (p.kind === 'oven' ? mix(1.4, .5, L) : val[p.kind] * mix(1.6, .35, L));
+  // shelves empty out when the batch is gone
+  S.stock.visible = val.shelf > .02; S.stock.children.forEach((g, i) => g.scale.setScalar(Math.max(.001, smooth(clamp(val.shelf * 1.6 - (i % 5) * .12)))));
+  // shutter rolls up into the lintel
+  const open = smooth(val.door); S.slats.forEach((sl, i) => { const y = .12 + i * .225, top = mix(2.95, 1.0, clamp(Math.abs(pos - 2))); const ny = y + open * top; sl.position.y = Math.min(ny, top); sl.visible = ny <= top + .12; });
+  const f = smooth(clamp(1 - Math.abs(pos - 2) * 1.9)); S.facade.visible = f > .01; S.facade.scale.y = Math.max(.001, f);
+  if (shadows) renderer.shadowMap.needsUpdate = true;
+}
+
+/* ---------- moving ---------- */
+function go(n) {
+  n = clamp(n, 0, 6); closePins(); openBox(false);
+  if (tw ? tw.to === n : Math.abs(pos - n) < .002) return;
+  const d = Math.abs(n - pos);
+  tw = { from: pos, to: n, t: 0, d: reduce ? .01 : Math.min(4.2, .8 + d * .75) }; vel = 0; look.tx = look.ty = 0;
+  if (n >= 3 && pos < 3) set('door', true);
+}
+let wheelT = 0;
+function step(dt) {
+  const walk = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0), turn = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
+  if (turn) { look.tx -= turn * dt * 1.1; dirty = true; }
+  const was = pos;
+  wheelT = Math.max(0, wheelT - dt);
+  if (tw) { tw.t = Math.min(1, tw.t + dt / tw.d); const u = tw.t; pos = mix(tw.from, tw.to, u < .5 ? mix(2 * u * u, smooth(u), .5) : mix(1 - 2 * (1 - u) ** 2, smooth(u), .5)); if (u >= 1) { pos = tw.to; tw = null; } }
+  else {
+    if (walk && pos >= 1) vel = mix(vel, walk * .65, Math.min(1, dt * 6)); else if (!wheelT) vel *= Math.exp(-dt * 5);
+    if (Math.abs(vel) > .02) { pos = clamp(pos + vel * dt, 1, 6); look.tx *= Math.exp(-dt * 3); look.ty *= Math.exp(-dt * 3); if (was < 2.5 && pos >= 2.5) set('door', true); }
+    else { vel = 0; if (!walk && !wheelT && Math.abs(pos - near()) > .002) { const d = near() - pos; pos += d * Math.min(1, dt * 4); if (Math.abs(near() - pos) < .002) pos = near(); } }
+  }
+  let fxMoving = false;
+  for (const f of FX) { const g = on[f.id] ? 1 : 0, o = val[f.id]; if (o !== g) { val[f.id] = Math.abs(g - o) < .004 || reduce ? g : o + (g - o) * Math.min(1, dt * 5); fxMoving = true; } }
+  const calm = settled() && !reduce && pos < 2.5, px = calm ? mouse.x * .03 : 0, py = calm ? mouse.y * .02 : 0;
+  look.tx = clamp(look.tx, pos < 1.5 ? -1.1 : -.8, pos < 1.5 ? 1.1 : .8); look.ty = clamp(look.ty, -.45, .45);
+  const k = Math.min(1, dt * 9), ox = look.x, oy = look.y; look.x += (look.tx + px - look.x) * k; look.y += (look.ty + py - look.y) * k;
+  if (Math.abs(look.x - ox) + Math.abs(look.y - oy) > 2e-5 || pos !== was) dirty = true;
+  if (fxMoving || pos !== was) { applyFx(fxMoving || pos < 3 || was < 3); dirty = true; }
+}
+
+/* ---------- pins ---------- */
+const to = (i, x, y, z) => ({ to: i, at: V(x, y, z) });
+const it = (id, x, y, z) => ({ id, at: V(x, y, z) });
+const PINS = [
+  [to(2, 0, 0, 7.4), to(3, 4.4, 1, 3), to(4, -4.4, 1, 3), to(5, -4.2, 1, -3.2), to(6, 4.2, 1, -3.2)],
+  [to(2, 0, .6, 7), to(3, 5.4, 1.5, 3), to(4, -5.4, 1.5, 3), to(5, -4.8, 2.2, -4.6), to(6, 4, 2.2, -4)],
+  [to(3, 0, 1.5, 6.1)],
+  [it('box', 7.6, 1.95, 2.55), it('choc', 3.6, 1.15, 2.6), it('butter', 4.95, 1.1, 2.6), it('choc', 7.6, 1.1, 4.2), to(4, .5, 1.9, -0.6)],
+  [it('maamoul', -7.6, 1.85, 4.95), it('ghoraiba', -7.6, 1.85, 3.65), it('kunafa', -5.8, 1.2, 2.5), it('basbousa', -4.6, 1.2, 2.5), it('baklava', -3.4, 1.2, 2.5), to(5, -2.4, 1.6, .2)],
+  [it('butter', -2.2, 1.6, -5.1), it('choc', -4.2, 1.15, -2.4), it('box', -2.2, .6, -5.1), to(6, -.2, 1.5, -2.2)],
+  [it('choccake', 2.2, 1.55, -4.6), it('custom', 4, 2.0, -4.3), it('berry', 5.8, 1.55, -4.6), it('cup', 5.5, 2.0, -5.7), it('waffle', 3.4, 1.25, -2.3), it('brownie', 4.6, 1.25, -2.3), to(3, 6.6, 1.5, .1)],
+];
+const pinsEl = $('#pins'); const all = [];
+PINS.forEach((list, n) => list.forEach(p => {
+  const e = document.createElement('div'); e.className = 'pin off'; p.el = e; p.n = n; pinsEl.append(e); all.push(p);
+}));
+const money = n => lang === 'ar' ? `${n.toLocaleString('ar-EG')} ${CUR.ar}` : `${CUR.en} ${n}`;
+const num = n => lang === 'ar' ? n.toLocaleString('ar-EG') : String(n);
+function pinsText() {
+  for (const p of all) {
+    if (p.to !== undefined) { p.el.innerHTML = `<button class="tag l">${NODES[p.to][lang][0]}</button>`; p.el.firstChild.onclick = () => go(p.to); continue; }
+    const [name, desc] = P[p.id][lang];
+    p.el.innerHTML = `<button class="dot" aria-label="${name}" aria-expanded="false"></button><div class="card pop"><h3 class="d">${name}</h3><p>${desc}</p><div class="row"><b>${money(P[p.id].e)}</b><button class="cta l" ${on.shelf ? '' : 'disabled'}>${on.shelf ? t().add : t().soon}</button></div></div>`;
+    p.el.firstChild.onclick = () => { const o = p.el.classList.contains('open'); closePins(); if (!o) { p.el.classList.add('open'); p.el.firstChild.setAttribute('aria-expanded', 'true'); } dirty = true; };
+    const c = p.el.querySelector('.cta');
+    c.onclick = () => { cart[p.id] = (cart[p.id] || 0) + 1; cartUI(); const k = $('#cnt'); k.classList.remove('hit'); void k.offsetWidth; k.classList.add('hit'); c.textContent = t().added; setTimeout(() => c.textContent = on.shelf ? t().add : t().soon, 900); };
+  }
+}
+function closePins() { document.querySelectorAll('.pin.open').forEach(p => { p.classList.remove('open'); p.firstChild.setAttribute('aria-expanded', 'false'); }); }
+const tmp = V(0, 0, 0);
+function placePins() {
+  const n = settled() ? near() : -1;
+  for (const p of all) {
+    let show = p.n === n, x, y;
+    if (show) { tmp.copy(p.at).project(camera); x = (tmp.x * .5 + .5) * W; y = (.5 - tmp.y * .5) * H; show = tmp.z < 1 && x > 24 && x < W - 24 && y > 70 && y < H - 100; }
+    p.el.classList.toggle('off', !show); if (!show) { p.el.classList.remove('open'); continue; }
+    p.el.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`;
+    if (p.to === undefined) { const pw = Math.min(290, W - 24); const left = clamp(x - pw / 2, 12, W - pw - 12); const pop = p.el.lastChild; pop.style.left = (left - x) + 'px'; pop.style.width = pw + 'px'; p.el.classList.toggle('down', y < H * .45); }
+  }
+}
+
+/* ---------- interface ---------- */
+const chips = $('#chips'), panel = $('#panel'), head = $('#head'), hint = $('#hint'), map = $('#map');
+NODES.forEach((n, i) => { if (i < 2) return; const b = document.createElement('button'); b.onclick = () => go(i); n.chip = b; chips.append(b); });
+FX.forEach(f => { const b = document.createElement('button'); b.setAttribute('role', 'switch'); b.onclick = () => set(f.id, !on[f.id]); f.el = b; panel.append(b); });
+function set(id, v) { if (on[id] === v) return; on[id] = v; FX.find(f => f.id === id).el.setAttribute('aria-checked', v); document.body.classList.toggle('night', !on.light); if (id === 'shelf') { closePins(); pinsText(); } dirty = true; }
+let lastRoom = 2;
+document.querySelectorAll('.modes button').forEach(b => b.onclick = () => { const m = b.dataset.m; if (m === 'walk') { if (near() < 2 || (tw && tw.to < 2)) go(lastRoom); } else go(+m); });
+$('#logo').onclick = e => { e.preventDefault(); go(1); };
+
+// minimap: x -8..8, z -6..8
+const mx = x => (x + 8) / 16 * 280 + 10, mz = z => (z + 6) / 14 * 190 + 5;
+function drawMap() {
+  const room = (i, x, z, c) => `<rect x="${mx(x)}" y="${mz(z)}" width="138" height="79" rx="5" fill="${c}"/><text x="${mx(x) + 70}" y="${mz(z) + 45}" text-anchor="middle">${NODES[i][lang][0]}</text>`;
+  map.innerHTML = `<svg viewBox="0 0 300 200">${room(5, -8, -6, '#cfe0d8')}${room(6, 0, -6, '#f6cdd1')}${room(4, -8, 0, '#efc9a6')}${room(3, 0, 0, '#ffe2a0')}<text x="60" y="190" text-anchor="middle">${NODES[2][lang][0]}</text><g id="me"><path d="M0 0 L-22 -40 A46 46 0 0 1 22 -40Z" fill="#4a1e0c" opacity=".22"/><circle r="8" fill="#4a1e0c" stroke="#e8a22e" stroke-width="3.5"/></g></svg>`;
+}
+map.onclick = () => go(0);
+function placeMap() { const me = $('#me'); if (me) me.setAttribute('transform', `translate(${mx(clamp(camera.position.x, -8, 8)).toFixed(1)} ${clamp(mz(camera.position.z), 8, 184).toFixed(1)}) rotate(${(-camera.rotation.y * 180 / Math.PI).toFixed(1)})`); }
+
+let headNow = -1, hinted = 0, hintNow;
+function ui() {
+  const r = tw ? tw.to : near(), n = NODES[r];
+  document.body.classList.toggle('walk', pos > 1.4);
+  if (r !== headNow) {
+    headNow = r; head.classList.remove('sw'); void head.offsetWidth; head.firstElementChild.textContent = n[lang][1]; head.lastElementChild.textContent = n[lang][2]; head.classList.add('sw');
+    if (r > 1) lastRoom = r; NODES.forEach((N, i) => N.chip && N.chip.setAttribute('aria-current', i === r));
+    if (W < 821 && n.chip) n.chip.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+    document.querySelectorAll('.modes button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === 'walk' ? r > 1 : +b.dataset.m === r));
+    FX.forEach(f => f.el.hidden = !NODE_FX[r].includes(f.id)); head.style.setProperty('--n', NODE_FX[r].length); panel.hidden = !NODE_FX[r].length;
+  }
+  const h = r > 1 && hinted < 3 ? (W < 821 ? t().hintTouch : t().hintKey) : '';
+  if (h !== hintNow) { hintNow = h; hint.hidden = !h; hint.textContent = h; }
+}
+
+/* ---------- order ---------- */
+const box = $('#box'), bb = $('#boxbtn');
+const cart = {}; for (const [k, q] of Object.entries(store.get('cart', {}))) if (P[k] && q > 0) cart[k] = q | 0;
+const form = { name: '', phone: '', how: 'pick', addr: '', date: '', notes: '' };
+const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const ids = () => Object.keys(cart).filter(k => cart[k] > 0);
+const total = () => ids().reduce((a, k) => a + cart[k] * P[k].e, 0);
+function orderText() {
+  const s = t();
+  return [s.hello, '', ...ids().map(k => `• ${P[k][lang][0]} × ${num(cart[k])} = ${money(cart[k] * P[k].e)}`), `${s.total}: ${money(total())}`, '', `${s.name}: ${form.name}`, `${s.phone}: ${form.phone}`, `${s.how}: ${form.how === 'pick' ? s.pick : s.deliver}`, ...(form.how === 'deliver' && form.addr ? [`${s.addr}: ${form.addr}`] : []), ...(form.date ? [`${s.date}: ${form.date}`] : []), ...(form.notes ? [`${s.notes}: ${form.notes}`] : [])].join('\n');
+}
+function cartUI() {
+  store.set('cart', cart);
+  const s = t(), K = ids(), q = K.reduce((a, k) => a + cart[k], 0); $('#cnt').textContent = num(q);
+  const x = `<button class="x" id="x" aria-label="${s.close}">×</button>`;
+  if (!K.length) { box.innerHTML = `${x}<h2 class="d">${s.empty}</h2><p>${s.emptyP}</p><button class="cta l wide" id="toc">${s.go}</button>`; $('#toc').onclick = () => go(3); }
+  else {
+    const d = new Date(Date.now() + 864e5), min = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const inp = (id, label, type = 'text', extra = '') => `<label for="f-${id}">${label}<input id="f-${id}" type="${type}" value="${esc(form[id])}" ${extra}></label>`;
+    box.innerHTML = `${x}<h2 class="d">${s.cart}</h2><ul>${K.map(k => `<li><span>${P[k][lang][0]}</span><span class="qty"><button data-k="${k}" data-d="-1" aria-label="${s.less}">−</button>${num(cart[k])}<button data-k="${k}" data-d="1" aria-label="${s.more}">+</button></span><span>${money(cart[k] * P[k].e)}</span></li>`).join('')}</ul><div class="tot"><span>${s.total}</span><span>${money(total())}</span></div><small>${s.sample}</small>
+    <form id="f" novalidate>${inp('name', s.name, 'text', 'autocomplete="name"')}${inp('phone', s.phone, 'tel', 'autocomplete="tel" dir="ltr"')}
+    <label for="f-how">${s.how}<select id="f-how"><option value="pick">${s.pick}</option><option value="deliver" ${form.how === 'deliver' ? 'selected' : ''}>${s.deliver}</option></select></label>
+    ${inp('addr', s.addr)}${inp('date', s.date, 'date', `min="${min}"`)}${inp('notes', s.notes)}
+    <a class="cta l wide" id="send" target="_blank" rel="noopener">${s.send}</a><button type="button" class="ghost l wide" id="copy">${s.copy}</button><p id="msg" role="status">${WHATSAPP ? '' : s.nonum}</p><textarea id="raw" readonly rows="7" hidden></textarea></form>`;
+    const send = $('#send'), msg = $('#msg'), ok = () => form.name.trim() && form.phone.trim();
+    const sync = () => { $('#f-addr').parentElement.hidden = form.how !== 'deliver'; send.href = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(orderText())}`; };
+    $('#f').oninput = e => { form[e.target.id.slice(2)] = e.target.value; sync(); msg.textContent = WHATSAPP ? '' : s.nonum; };
+    $('#f').onsubmit = e => e.preventDefault();
+    send.onclick = e => { if (!ok()) { e.preventDefault(); msg.textContent = s.need; } };
+    $('#copy').onclick = async () => { if (!ok()) { msg.textContent = s.need; return; } try { await navigator.clipboard.writeText(orderText()); msg.textContent = s.copied; } catch { const r = $('#raw'); r.hidden = false; r.value = orderText(); r.select(); msg.textContent = s.failed; } };
+    sync();
+    box.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { cart[b.dataset.k] += +b.dataset.d; cartUI(); });
+  }
+  $('#x').onclick = () => openBox(false);
+}
+function openBox(o) { box.classList.toggle('open', o); box.inert = !o; bb.setAttribute('aria-expanded', o); if (o) { closePins(); cartUI(); } }
+bb.onclick = () => openBox(!box.classList.contains('open'));
+
+/* ---------- language ---------- */
+function setLang(l) {
+  lang = l; store.set('lang', l); const s = t();
+  const root = document.documentElement; root.lang = l; root.dir = l === 'ar' ? 'rtl' : 'ltr';
+  document.querySelectorAll('.modes button').forEach((b, i) => b.textContent = s.view[i]);
+  NODES.forEach(n => n.chip && (n.chip.textContent = n[l][0]));
+  FX.forEach(f => { f.el.innerHTML = `<span>${f[l]}</span><i></i>`; f.el.setAttribute('aria-checked', on[f.id]); });
+  $('#word').textContent = s.brand; $('#boxt').textContent = s.cart; $('#lang').textContent = l === 'ar' ? 'EN' : 'ع';
+  headNow = -1; hintNow = undefined; pinsText(); drawMap(); cartUI(); dirty = true;
+}
+$('#lang').onclick = () => setLang(lang === 'ar' ? 'en' : 'ar');
+
+/* ---------- input ---------- */
+let drag = null;
+cv.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, lx: look.tx, ly: look.ty, m: 0 }; cv.setPointerCapture(e.pointerId); cv.classList.add('drag'); openBox(false); });
+cv.addEventListener('pointermove', e => { mouse.x = e.clientX / W - .5; mouse.y = e.clientY / H - .5; if (!drag) return; drag.m = Math.max(drag.m, Math.hypot(e.clientX - drag.x, e.clientY - drag.y));
+  const dx = (e.clientX - drag.x) / W, dy = (e.clientY - drag.y) / H, k = pos < 1.5 ? -2.2 : 1.5; look.tx = drag.lx + dx * k; look.ty = drag.ly + dy * (pos < 1.5 ? -1 : .9); if (drag.m > 30) hinted = 3; });
+const end = () => { if (drag && drag.m < 6) closePins(); drag = null; cv.classList.remove('drag'); };
+cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+cv.addEventListener('wheel', e => { e.preventDefault(); if (pos < 1 || (tw && tw.to < 1)) return; tw = null; closePins(); vel = clamp(vel + e.deltaY * .0022, -.8, .8); wheelT = .14; hinted++; }, { passive: false });
+addEventListener('keydown', e => {
+  if (e.code === 'Escape') { if (box.classList.contains('open')) openBox(false); else if ($('.pin.open')) closePins(); else go(1); return; }
+  if (e.metaKey || e.ctrlKey || e.altKey || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+  if (/^(Key[WASD]|Arrow)/.test(e.code)) { e.preventDefault(); if (!keys[e.code]) { keys[e.code] = 1; tw = null; closePins(); hinted++; } }
+});
+addEventListener('keyup', e => keys[e.code] = 0); addEventListener('blur', () => { for (const k in keys) keys[k] = 0; });
+addEventListener('resize', size);
+
+/* ---------- run ---------- */
+async function start() {
+  for (const i of document.querySelectorAll('.brandimg')) i.src = logo.src;
+  try { await logo.decode(); } catch {}
+  try { await Promise.all([document.fonts.load('900 100px Archivo'), document.fonts.load('800 60px Alexandria', 'بسكوتة'), document.fonts.load('900 60px Archivo')]); } catch {}
+  size(); setLang(lang); openBox(false);
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' });
+  } catch { document.body.classList.add('nogl'); $('#veil').classList.add('go'); ui(); return; }
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
+  renderer.toneMapping = THREE.NeutralToneMapping;
+  scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(40, 1, .1, 200);
+  hemi = new THREE.HemisphereLight(0xfff4e0, 0xb08a68, 1.5); scene.add(hemi);
+  sun = new THREE.DirectionalLight(0xffedd0, 2); sun.position.set(-7, 16, 10); sun.castShadow = true;
+  const sc = sun.shadow.camera; sc.left = sc.bottom = -15; sc.right = sc.top = 15; sun.shadow.mapSize.setScalar(Math.min(innerWidth, innerHeight) < 700 ? 2048 : 4096); sun.shadow.bias = -.0005; sun.shadow.normalBias = .03; sun.shadow.radius = 4; scene.add(sun);
+  const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), .04).texture; pm.dispose();
+  S = buildScene(scene); size(); applyFx();
+  let t0 = performance.now();
+  let lastLive = 0, slow = 0, seen = 0, alive = !reduce;
+  const frame = now => { const raw = (now - t0) / 1000, dt = clamp(raw, 0, .1); t0 = now; step(dt); ui();
+    if (alive && raw < .5 && ++seen > 20) { slow = mix(slow || raw, raw, .05); if (seen > 90 && slow > .06) { if (renderer.getPixelRatio() > 1) { renderer.setPixelRatio(1); renderer.setSize(W, H, false); seen = 20; slow = 0; dirty = true; } else alive = false; } }
+    if (alive && now - lastLive > 32) { lastLive = now; S.animate(now / 1000, val.shelf); dirty = true; } if (dirty) { dirty = false; placeCamera(); renderer.render(scene, camera); placePins(); placeMap(); } requestAnimationFrame(frame); };
+  requestAnimationFrame(frame);
+  requestAnimationFrame(() => requestAnimationFrame(() => $('#veil').classList.add('go')));
+  window.__tour = { go, set, setLang, get pos() { return pos; }, get calls() { return renderer.info.render.calls; }, jump(n) { pos = n; tw = null; applyFx(); dirty = true; }, openBox, add(k) { cart[k] = (cart[k] || 0) + 1; cartUI(); } };
+}
+start();
