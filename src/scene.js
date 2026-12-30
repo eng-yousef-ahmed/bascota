@@ -39,6 +39,9 @@ export function canvasTex(w, h, draw) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 import logoUrl from './logo.webp';
+import makeFood from './food.js';
+import makePeople from './people.js';
+import { PHOTO } from './photos.js';
 export const logo = new Image(); logo.src = logoUrl;
 // brand logo, shared by the sign, the boxes and the flag
 export function drawMark(x, cx, cy, r) { x.drawImage(logo, cx - r * 1.15, cy - r * 1.15, r * 2.3, r * 2.3); }
@@ -54,101 +57,9 @@ function signTex(bg, fg, sub, mark = true) {
 const plane = (p, w, h, tex, x, y, z, ry = 0, o = {}) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: .8, ...o })); m.position.set(x, y, z); m.rotation.y = ry; p.add(m); return m; };
 
 /* ---------- food ---------- */
-function waffle(p, x, y, z) {
-  const g = group(p, x, y, z); cyl(g, .25, .25, .05, C.dough, 0, .025, 0, 48);
-  for (const d of [-.16, -.08, 0, .08, .16]) { const l = 2 * Math.sqrt(.062 - d * d); box(g, l, .045, .02, C.dough, 0, .062, d, .009); box(g, .02, .045, l, C.dough, d, .062, 0, .009); }
-  const ring = mesh(g, G('wrim', () => new THREE.TorusGeometry(.238, .022, 10, 48)), M(C.crust), 0, .058, 0); ring.rotation.x = Math.PI / 2;
-  const zz = new THREE.CatmullRomCurve3([[-.17, -.09], [.12, -.11], [-.13, -.01], [.16, 0], [-.11, .09], [.13, .11]].map(([a, b]) => new THREE.Vector3(a, .094, b)));
-  mesh(g, G('drizzle', () => new THREE.TubeGeometry(zz, 90, .011, 8)), M(0x32150a, gloss()), 0, 0, 0);
-  berry(g, .02, .085, .01, 1.15);
-}
-function brownie(p, x, y, z) {
-  const g = group(p, x, y, z, .2);
-  box(g, .26, .14, .26, 0x4a2010, 0, .07, 0, .02, { map: surf('crumb'), bumpMap: surf('crumb'), bumpScale: 4, roughness: .8 });
-  box(g, .255, .025, .255, 0x35150a, 0, .148, 0, .01, gloss(0, { roughness: .3 }));
-  for (let i = 0; i < 5; i++) chunk(g, .028, 0xc9955a, (rnd() - .5) * .18, .172, (rnd() - .5) * .18);
-}
-// lumpy baked dough: browned rim, cracked top
-function bakedGeo(variant) {
-  return G('dough' + variant, () => {
-    const g = new THREE.SphereGeometry(1, 36, 22), a = g.attributes.position, col = [];
-    for (let i = 0; i < a.count; i++) {
-      let x = a.getX(i), y = a.getY(i), z = a.getZ(i); const r = Math.hypot(x, z), th = Math.atan2(z, x) / 6.283 + .5;
-      const edge = 1 + (vnoise(th, .5, 9, 1, 20 + variant) - .5) * .16 * r;
-      const bump = (vnoise(x * .5 + .5, z * .5 + .5, 7, 7, 30 + variant) - .5) * .5 + (vnoise(x * .5 + .5, z * .5 + .5, 17, 17, 40 + variant) - .5) * .28;
-      a.setXYZ(i, x * edge, y > 0 ? Math.pow(y, .55) + bump * (.3 + r * .4) : y * .5, z * edge);
-      const toast = 1.12 - Math.pow(r, 3) * .42 + bump * .35; col.push(toast, toast * (1 - r * r * .08), toast * (1 - r * r * .16));
-    }
-    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return g;
-  });
-}
-const baked = (p, base, x, y, z, sx, sy, sz, v = 0) => { const o = mesh(p, bakedGeo(v), M(base, { vertexColors: true }), x, y, z); o.scale.set(sx, sy, sz); o.rotation.y = rnd() * 6.3; return o; };
-const chunk = (p, r, c, x, y, z) => { const o = mesh(p, G(`k${r}`, () => new THREE.DodecahedronGeometry(r, 0)), M(c, { roughness: .28, plain: true }), x, y, z, false); o.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3); o.scale.y = .65; return o; };
-const gloss = (c, o = {}) => ({ roughness: .18, envMapIntensity: 1.3, plain: true, ...o });
-function berry(p, x, y, z, s = 1) {
-  const g = group(p, x, y, z, rnd() * 6); g.scale.setScalar(s);
-  mesh(g, G('straw', () => new THREE.LatheGeometry([[0, 0], [.022, .008], [.048, .035], [.06, .062], [.052, .084], [.028, .095], [0, .09]].map(([a, b]) => new THREE.Vector2(a, b)), 18)), M(0xc8141c, gloss()), 0, 0, 0);
-  for (let i = 0; i < 16; i++) { const a = i * 2.4, h = .025 + (i % 5) * .012, r = h < .06 ? .025 + h * .6 : .058 - (h - .06) * .2; ball(g, .0045, 0xf2d36b, Math.cos(a) * r, h, Math.sin(a) * r).castShadow = false; }
-  for (let i = 0; i < 5; i++) { const l = ball(g, .022, C.leaf, Math.cos(i * 1.26) * .022, .096, Math.sin(i * 1.26) * .022); l.scale.set(1.4, .25, .6); l.rotation.y = -i * 1.26; }
-}
-function donut(p, x, y, z) {
-  const g = group(p, x, y, z);
-  const d = mesh(g, G('donut', () => new THREE.TorusGeometry(.075, .042, 16, 32)), M(0xd8892f, { roughness: .2, plain: true }), 0, .038, 0); d.rotation.x = Math.PI / 2;
-}
-function cinnamon(p, x, y, z) {
-  const g = group(p, x, y, z, rnd() * 6);
-  const path = new THREE.CatmullRomCurve3(Array.from({ length: 40 }, (_, i) => { const a = i / 39 * 16, r = .012 + i / 39 * .1; return new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r); }));
-  mesh(g, G('roll', () => new THREE.TubeGeometry(path, 120, .026, 8)), M(C.crust), 0, .03, 0);
-  mesh(g, G('icing', () => new THREE.TubeGeometry(path, 120, .01, 6)), M(0xfff6e6, { roughness: .25, plain: true }), 0, .056, 0);
-}
-function croissant(p, x, y, z) {
-  const g = group(p, x, y, z, (rnd() - .5) * .5);
-  for (let i = -3; i <= 3; i++) { const k = 1 - Math.abs(i) * .2, s = ball(g, .06, i % 2 ? C.crust : C.dough, i * .037, .05 * k, i * i * .007); s.scale.set(.75, k, k * 1.25); s.rotation.y = -i * .25; }
-}
-function cookie(p, x, y, z, base = C.dough, chip = C.choco, s = 1) {
-  const g = group(p, x, y, z); g.scale.setScalar(s);
-  baked(g, base, 0, .028, 0, .165, .05, .165, (rnd() * 4) | 0);
-  for (let i = 0; i < 7; i++) { const a = rnd() * 6.3, r = Math.sqrt(rnd()) * .115; chunk(g, .03, chip === C.cream ? 0xf4e4c1 : 0x3a190b, Math.cos(a) * r, .074 - r * .12, Math.sin(a) * r); }
-}
-function biscuit(p, x, y, z) {
-  const g = group(p, x, y, z, rnd());
-  const geom = G('biscuit', () => { const sh = new THREE.Shape(); for (let i = 0; i <= 96; i++) { const a = i / 96 * 6.283, r = .105 + Math.abs(Math.sin(a * 7)) * .014; i ? sh.lineTo(Math.cos(a) * r, Math.sin(a) * r) : sh.moveTo(r, 0); } const e = new THREE.ExtrudeGeometry(sh, { depth: .025, bevelEnabled: true, bevelSize: .008, bevelThickness: .012, bevelSegments: 3, curveSegments: 4 }); e.rotateX(-Math.PI / 2); const u = e.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * 3 + .5, u.getY(i) * 3 + .5); return e; });
-  mesh(g, geom, M(C.dough), 0, .012, 0);
-  for (const [a, b] of [[0, 0], [.045, .02], [-.045, -.02], [.015, -.048], [-.015, .048]]) ball(g, .008, 0x8a5522, a, .049, b).scale.y = .4;
-}
-function cupcake(p, x, y, z, top) {
-  const g = group(p, x, y, z);
-  mesh(g, G('liner', () => { const e = new THREE.CylinderGeometry(.11, .082, .13, 56, 1), a = e.attributes.position; for (let i = 0; i < a.count; i++) { const t = Math.atan2(a.getZ(i), a.getX(i)), k = 1 + Math.abs(Math.sin(t * 14)) * .07; a.setX(i, a.getX(i) * k); a.setZ(i, a.getZ(i) * k); } e.computeVertexNormals(); return e; }), M(C.crust, { roughness: .9 }), 0, .065, 0);
-  mesh(g, G('swirl', () => { const e = new THREE.LatheGeometry([[0, 0], [.118, 0], [.128, .022], [.092, .042], [.102, .062], [.066, .082], [.072, .1], [.036, .12], [.03, .14], [0, .17]].map(([a, b]) => new THREE.Vector2(a, b)), 40), a = e.attributes.position; for (let i = 0; i < a.count; i++) { const t = Math.atan2(a.getZ(i), a.getX(i)), k = 1 + Math.sin(t * 8 + a.getY(i) * 70) * .09; a.setX(i, a.getX(i) * k); a.setZ(i, a.getZ(i) * k); } e.computeVertexNormals(); return e; }), M(top, { roughness: .42, plain: true }), 0, .128, 0);
-  berry(g, 0, .27, 0, .55);
-}
-function cake(p, x, y, z, side, top, r = .42, tiers = 1) {
-  const g = group(p, x, y, z); let h = 0;
-  cyl(g, r * .5, r * .65, .12, C.white, 0, .06, 0); h = .12; cyl(g, r * 1.18, r * 1.18, .04, C.white, 0, h + .02, 0, 36); h += .04;
-  for (let t = 0; t < tiers; t++) {
-    const rr = r * (1 - t * .32), th = .34;
-    cyl(g, rr, rr, th, side, 0, h + th / 2, 0, 56, { roughness: .45, plain: true }); cyl(g, rr * 1.02, rr * 1.02, .06, top, 0, h + th, 0, 56, gloss());
-    for (let i = 0; i < 13; i++) { const a = i / 13 * 6.283; const dl = .05 + rnd() * .14; box(g, .07, dl, .07, top, Math.cos(a) * rr, h + th - dl / 2, Math.sin(a) * rr, .035, gloss()); }
-    for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; const bx = Math.cos(a) * rr * .72, bz = Math.sin(a) * rr * .72; if (top === C.white || top === C.berry) berry(g, bx, h + th + .025, bz, 1 - t * .2); else ball(g, .045 * (1 - t * .2), 0xd9902a, bx, h + th + .055, bz, gloss()); }
-    h += th + .02;
-  }
-}
-function tray(p, x, y, z, kind) {
-  const g = group(p, x, y, z);
-  if (kind === 'kunafa') {
-    cyl(g, .55, .52, .07, C.steel, 0, .035, 0, 36, { metalness: .6, roughness: .35 }); cyl(g, .5, .5, .1, 0xe98a24, 0, .1, 0, 36);
-    for (let i = 0; i < 160; i++) { const a = rnd() * 6.3, r = Math.sqrt(rnd()) * .47; const s = box(g, .09, .012, .014, rnd() > .5 ? 0xf3a63a : 0xd9741b, Math.cos(a) * r, .155, Math.sin(a) * r, 0); s.rotation.y = rnd() * 6; s.castShadow = false; }
-    cyl(g, .14, .14, .02, C.pist, 0, .165, 0); return;
-  }
-  box(g, 1.1, .07, .8, C.steel, 0, .035, 0, .03, { metalness: .6, roughness: .35 });
-  for (let i = 0; i < 5; i++) for (let j = 0; j < 4; j++) {
-    const px = -.4 + i * .2, pz = -.27 + j * .18;
-    if (kind === 'basbousa') { box(g, .17, .09, .15, 0xdc9a3a, px, .115, pz, .02, { roughness: .24 }); const n = ball(g, .028, 0xf1dcae, px, .17, pz); n.scale.set(1.3, .55, .8); n.rotation.y = rnd() * 3; }
-    else if (kind === 'baklava') { const d = group(g, px, .07, pz, Math.PI / 4); for (let k = 0; k < 6; k++) box(d, .12 - (k % 2) * .006, .016, .12 - (k % 2) * .006, k % 2 ? 0xc8842d : 0xdc9a3a, 0, .01 + k * .019, 0, .004, { roughness: .25 }); box(d, .06, .015, .06, C.pist, 0, .117, 0, .005); }
-    else if (kind === 'maamoul') { baked(g, 0xe8c48a, px, .095, pz, .082, .055, .082, (i + j) % 4); }
-    else if (kind === 'ghoraiba') { cyl(g, .07, .085, .07, 0xf6e2b8, px, .105, pz, 14); ball(g, .024, C.pist, px, .15, pz); }
-  }
-}
+const F = makeFood({ G, M, mesh, group, box, cyl, ball, rnd: () => rnd(), C });
+const { cookie, biscuit, donut, cinnamon, croissant, cupcake, waffle, pancake, brownie, loaf, swiss, cheesecake, danish, cake, tray } = F;
+const PP = makePeople({ M, mesh, group, canvasTex: (...a) => canvasTex(...a), drawMark: (...a) => drawMark(...a) });
 function jar(p, x, y, z, c) { const g = group(p, x, y, z); cyl(g, .19, .19, .38, 0xffffff, 0, .19, 0, 20, { transparent: true, opacity: .2, roughness: .03, metalness: .1, envMapIntensity: 2.2, depthWrite: false }).castShadow = false; for (let i = 0; i < 9; i++) ball(g, .065, c, (rnd() - .5) * .2, .06 + i * .028, (rnd() - .5) * .2); cyl(g, .2, .2, .07, C.cocoa, 0, .42, 0); }
 function bagBox(p, x, y, z, s = 1) { const g = group(p, x, y, z, (rnd() - .5) * .25); g.scale.setScalar(s); box(g, .46, .24, .4, C.cream, 0, .12, 0, .02); box(g, .48, .07, .42, C.butter, 0, .27, 0, .02); box(g, .07, .32, .43, C.berry, 0, .155, 0, .01); }
 const leaves = [];
@@ -197,14 +108,16 @@ export function buildScene(scene) {
     box(facade, 4.65, .09, .5, C.white, s * 4.775, .84, .12, .02);
     for (let i = 0; i < 9; i++) { const a = box(facade, .53, .06, 1.0, i % 2 ? C.cream : C.berry, s * (2.66 + i * .53), 2.98, .5, .02); a.rotation.x = .38; const sc = cyl(facade, .265, .265, .05, i % 2 ? C.cream : C.berry, s * (2.66 + i * .53), 2.77, .98, 20); sc.rotation.x = Math.PI / 2; }
   }
-  box(facade, 4.9, 1.45, .26, C.cocoa, 0, 3.85, 0, .06);
-  const sm = plane(facade, 4.4, 1.29, signTex(null, '#fbf3e4', '#e8a22e', false), 0, 3.85, .15);
+  box(facade, 5.3, 1.6, .26, C.cocoa, 0, 4.0, 0, .08);
+  const ring = (r, c, z) => { const m = cyl(facade, r, r, .08, c, 0, 4.0, z, 64, { roughness: .5, plain: true }); m.rotation.x = Math.PI / 2; };
+  ring(1.02, C.butter, .1); ring(.96, 0xfbf3e4, .12);
+  const sm = plane(facade, 4.4, 1.29, signTex(null, '#fbf3e4', '#e8a22e', false), 0, 4.0, .15);
   neon.push({ m: sm.material, map: true });
   const badge = canvasTex(720, 720, x => x.drawImage(logo, 0, 0, 720, 720));
-  const bm = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: badge, transparent: true, alphaTest: .4, toneMapped: false })); bm.position.set(0, 3.95, .24); facade.add(bm);
+  const bm = new THREE.Mesh(new THREE.PlaneGeometry(1.74, 1.74), new THREE.MeshBasicMaterial({ map: badge, transparent: true, alphaTest: .08, toneMapped: false })); bm.position.set(0, 4.0, .175); facade.add(bm);
   const tube = M(0xff6f86, { emissive: 0xff3f66, emissiveIntensity: 2 });
   const tubes = [];
-  for (const [w, h, x, y] of [[5.1, .06, 0, 4.62], [5.1, .06, 0, 3.08], [.06, 1.54, -2.55, 3.85], [.06, 1.54, 2.55, 3.85]]) tubes.push(mesh(facade, new THREE.BoxGeometry(w, h, .08), tube, x, y, .16, false));
+  for (const [w, h, x, y] of [[2.0, .05, -1.75, 4.88], [2.0, .05, 1.75, 4.88], [5.5, .05, 0, 3.12], [.05, 1.76, -2.75, 4.0], [.05, 1.76, 2.75, 4.0]]) tubes.push(mesh(facade, new THREE.BoxGeometry(w, h, .08), tube, x, y, .16, false));
   neon.push({ m: tube, i: 2 });
   point('neon', 0, 3.7, 7.2, 0xff5a7a, 9, 8);
 
@@ -218,13 +131,7 @@ export function buildScene(scene) {
   const lamp = (x) => { cyl(world, .07, .1, 3.3, C.cocoa, x, 1.65, 9.4, 12); cyl(world, .28, .12, .2, C.cocoa, x, 3.42, 9.4, 16); const b = M(0xfff0c2, { emissive: 0xffc560, emissiveIntensity: 1.6 }); ball(world, .15, 0xfff0c2, x, 3.22, 9.4, { emissive: 0xffc560, emissiveIntensity: 1.6 }); bulbs.push({ m: b, i: 1.6 }); point('lamp', x, 3.0, 9.4, 0xffbf66, 11, 9); };
   lamp(-5.6); lamp(5.6);
   const bench = group(world, -4.2, 0, 7.5); for (let i = 0; i < 3; i++) box(bench, 2, .07, .17, C.wood, 0, .48, -.2 + i * .2); box(bench, 2, .3, .07, C.wood, 0, .85, -.34); for (const s of [-.85, .85]) box(bench, .09, .48, .55, C.cocoa, s, .24, 0);
-  plant(world, -2.2, 6.6); plant(world, 2.2, 6.6); plant(world, 7.4, 6.8, 1.3); plant(world, -7.4, 6.8, 1.2);
-  // delivery scooter
-  const sc = group(world, 4.4, 0, 8, -.25);
-  for (const s of [-.55, .55]) { const w = mesh(sc, new THREE.TorusGeometry(.24, .09, 10, 24), M(C.cocoa), s, .33, 0); cyl(sc, .09, .09, .2, C.steel, s, .33, 0, 12).rotation.x = Math.PI / 2; }
-  box(sc, .9, .14, .34, C.berry, 0, .4, 0, .07); box(sc, .5, .4, .36, C.berry, -.35, .62, 0, .14); box(sc, .5, .1, .3, C.cocoa, -.3, .88, 0, .05); box(sc, .12, .75, .36, C.berry, .52, .72, 0, .06).rotation.z = .18; box(sc, .06, .06, .6, C.cocoa, .46, 1.14, 0, .02);
-  box(sc, .6, .5, .55, C.butter, -.75, 1.12, 0, .07);
-  for (const s of [.281, -.281]) plane(sc, .42, .42, canvasTex(256, 256, x => drawMark(x, 128, 128, 105, '#fbf3e4')), -.75, 1.12, s, s > 0 ? 0 : Math.PI);
+  plant(world, -2.6, 6.55); plant(world, 2.3, 6.6); plant(world, 7.4, 6.8, 1.3); plant(world, -7.4, 6.8, 1.2);
   // chalk board
   const ab = group(world, 2.9, 0, 7.3, -.3); box(ab, .8, 1.1, .08, C.wood, 0, .6, 0); plane(ab, .68, .94, canvasTex(340, 470, (x, w, h) => { x.fillStyle = '#2b2320'; x.fillRect(0, 0, w, h); drawMark(x, 170, 120, 75); x.textAlign = 'center'; x.fillStyle = '#fbf3e4'; x.direction = 'rtl'; x.font = '800 50px Alexandria'; x.fillText('طالع من', 170, 280); x.fillText('الفرن', 170, 350); x.fillStyle = '#e8a22e'; x.font = '900 44px Archivo'; x.direction = 'ltr'; x.fillText('FRESH TODAY', 170, 430); }), 0, .6, .05);
 
@@ -239,6 +146,7 @@ export function buildScene(scene) {
   const is = group(stock, 4.2, .95, 2.6);
   for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) cookie(is, -.85 + i * .25, 0, -.28 + j * .28);
   for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) biscuit(is, .45 + i * .2, 0, -.28 + j * .28);
+  for (let i = 0; i < 4; i++) cookie(is, -.72 + i * .25, .07, -.14, C.dough, C.choco, .95);
   plant(world, 7.3, .6); plant(world, 1, 5.4, .8);
 
   /* ---- oriental corner: x- ---- */
@@ -264,7 +172,7 @@ export function buildScene(scene) {
   point('oven', -5.2, 1.1, -4.2, 0xff7a22, 6, 5);
   // cooling rack
   const rk = group(world, -2.2, 0, -5.4); for (const a of [-.65, .65]) for (const b of [-.25, .25]) cyl(rk, .03, .03, 2, C.steel, a, 1, b, 8, { metalness: .7 });
-  for (let r = 0; r < 4; r++) { box(rk, 1.4, .04, .58, C.steel, 0, .35 + r * .5, 0, .01, { metalness: .7, roughness: .35 }); for (let i = 0; i < 5; i++) [croissant, donut, cinnamon, cookie][r](rk, -.52 + i * .26, .37 + r * .5, 0); }
+  for (let r = 0; r < 4; r++) { box(rk, 1.4, .04, .58, C.steel, 0, .35 + r * .5, 0, .01, { metalness: .7, roughness: .35 }); for (let i = 0; i < 5; i++) [croissant, donut, cinnamon, danish][r](rk, -.52 + i * .26, .37 + r * .5, 0); }
   counter(world, -4.2, -2.4, 2.8, 1.25);
   const bd = group(world, -4.2, .95, -2.4);
   box(bd, 1.2, .025, .8, 0xf1e2c4, -.45, .012, 0, .01); cyl(bd, .36, .36, .035, C.dough, -.5, .042, 0, 36);
@@ -274,22 +182,56 @@ export function buildScene(scene) {
   for (let i = 0; i < 3; i++) ball(bd, .06, C.white, .25 + i * .12, .05, .34).scale.y = 1.35;
   const sack = (x, z, s) => { const g = group(world, x, 0, z, rnd()); g.scale.setScalar(s); box(g, .6, .8, .45, 0xe9d7b0, 0, .4, 0, .2); box(g, .3, .14, .2, 0xe9d7b0, 0, .85, 0, .06); plane(g, .34, .34, canvasTex(256, 256, x2 => drawMark(x2, 128, 128, 105)), 0, .42, .231); };
   sack(-7.4, -5.2, 1.15); sack(-7.35, -4.3, .9);
-  frame(world, -7.98, 2.1, -2.4, Math.PI / 2, 'مطبخ البيت', 'HOME KITCHEN');
+  const st = group(world, -7.7, 0, -3.3, Math.PI / 2); // المخزن
+  for (const y of [.45, 1.15, 1.85]) box(st, 2.3, .06, .62, C.wood, 0, y, 0, .01);
+  for (const s of [-1.12, 1.12]) box(st, .07, 2.2, .62, C.cocoa, s, 1.1, 0, .01);
+  for (let i = 0; i < 4; i++) { const g = group(st, -.78 + i * .52, .48, 0, rnd() * .4 - .2); box(g, .42, .5, .34, 0xe9d7b0, 0, .25, 0, .15); box(g, .2, .1, .14, 0xe9d7b0, 0, .55, 0, .04); plane(g, .24, .24, canvasTex(256, 256, x2 => drawMark(x2, 128, 128, 105)), 0, .26, .176); }
+  for (let i = 0; i < 2; i++) { const g = group(st, -.7 + i * .55, 1.18, .02); box(g, .48, .07, .4, 0x9c8a72, 0, .035, 0, .02); for (let a = 0; a < 4; a++) for (let b = 0; b < 3; b++) ball(g, .048, i ? 0xf6ead6 : 0xd9a577, -.17 + a * .113, .095, -.12 + b * .12, { roughness: .5, plain: true }).scale.y = 1.3; }
+  for (let i = 0; i < 4; i++) { cyl(st, .08, .08, .34, [0xe0a526, 0x8a4a12, 0xf4efe2, 0xc9341f][i], .38 + i * .2, 1.35, 0, 20, { roughness: .15, plain: true }); cyl(st, .04, .04, .08, C.cocoa, .38 + i * .2, 1.56, 0, 12); }
+  for (let i = 0; i < 5; i++) jar(st, -.85 + i * .42, 1.88, 0, [C.choco, C.pist, C.dough, 0xf4e4c1, 0x9a1f2d][i]);
+  tray(bd, -.45, .02, -.0, 'fiteer'); bd.children.at(-1).scale.set(.55, .55, .55);
+  for (let i = 0; i < 3; i++) croissant(bd, .2 + i * .2, .0, -.3);
+  frame(world, -7.98, 2.1, -.9, Math.PI / 2, 'مطبخ البيت', 'HOME KITCHEN');
 
   /* ---- cake studio: back right ---- */
   const back = group(world, 4, 0, -5.7), bs = group(stock, 4, 0, -5.7);
   wallShelf(back, 5.6, 1.75);
-  for (let i = 0; i < 9; i++) cupcake(bs, -2.4 + i * .6, 1.79, 0, [C.cream, C.berry, C.choco, C.butter][i % 4]);
+  for (let i = 0; i < 9; i++) [cupcake, swiss, cupcake, loaf, cupcake, cheesecake][i % 6](bs, -2.4 + i * .6, 1.79, 0);
   const bt = plane(back, 2.9, .85, signTex('#4a1e0c', '#fbf3e4', '#e8a22e'), 0, 2.65, -.18); neon.push({ m: bt.material, map: true });
   const tube2 = M(0xffd56a, { emissive: 0xffb521, emissiveIntensity: 2 }); for (const y of [2.18, 3.12]) mesh(back, new THREE.BoxGeometry(3.1, .045, .05), tube2, 0, y, -.16, false); neon.push({ m: tube2, i: 2 });
   point('neon', 4, 2.6, -4.6, 0xffc14d, 4, 5);
   counter(world, 4, -4.6, 5, .8);
   const cc = group(stock, 4, .95, -4.6); cake(cc, -1.8, 0, 0, C.choco, C.cocoa, .4); cake(cc, 0, 0, 0, C.cream, C.berry, .48, 3); cake(cc, 1.8, 0, 0, 0xf6b8bf, C.white, .4);
   counter(world, 4, -2.3, 2.4, 1.0, 0, C.butter);
-  const t2 = group(stock, 4, .95, -2.3); for (const [a, b] of [[-.85, -.15], [-.3, .15]]) waffle(t2, a, 0, b);
+  const t2 = group(stock, 4, .95, -2.3); waffle(t2, -.85, 0, -.1); pancake(t2, -.2, 0, .12);
   for (const [a, b] of [[.35, -.18], [.68, -.18], [.51, .16], [.9, .14]]) brownie(t2, a, 0, b);
   for (let i = 0; i < 5; i++) bagBox(stock, 7.4, .28 * 0 + (i % 3) * .31, -4.6 + Math.floor(i / 3) * .6);
   plant(world, 7.3, -1); plant(world, .8, -5.3, 1.1);
+
+  // لوحات بصور المنتجات
+  const poster = (k, x, y, z, ry, w = 1.15) => { const g = group(world, x, y, z, ry); box(g, w + .1, w * .75 + .1, .05, C.cocoa, 0, 0, 0, .02); box(g, w + .04, w * .75 + .04, .03, C.butter, 0, 0, .025, .01);
+    const t = canvasTex(640, 480, c => { c.fillStyle = '#e7c9a0'; c.fillRect(0, 0, 640, 480); }), im = new Image(); im.onload = () => { t.image.getContext('2d').drawImage(im, 0, 0, 640, 480); t.needsUpdate = true; }; im.src = PHOTO[k];
+    const m = plane(g, w, w * .75, t, 0, 0, .045); m.material.emissive.set(0xffffff); m.material.emissiveMap = t; m.material.emissiveIntensity = .28; };
+  poster('croissant', -6.95, 2.3, -5.96, 0, 1.25); poster('cinnamon', -.95, 2.3, -5.96, 0, 1.25);
+  poster('waffle', .85, 2.45, -5.96, 0, 1.1); poster('cheesecake', 7.25, 2.45, -5.96, 0, 1.1);
+  poster('choc', 7.95, 1.9, .8, -Math.PI / 2); poster('butter', 7.95, 1.9, 5.3, -Math.PI / 2);
+  poster('kunafa', -7.95, 2.0, .75, Math.PI / 2); poster('baklava', -7.95, 2.0, 5.3, Math.PI / 2);
+  // ترابيزة قدام المحل
+  const tb = group(world, 5.6, 0, 7.2); cyl(tb, .55, .55, .05, C.wood, 0, .76, 0, 40); cyl(tb, .04, .04, .76, C.cocoa, 0, .38, 0); cyl(tb, .28, .3, .04, C.cocoa, 0, .02, 0);
+  pancake(tb, -.2, .785, 0); cheesecake(tb, .24, .785, .1, .5);
+
+  /* ---- الفريق ---- */
+  const rider = PP.rider(world, -3.25, 8.9, -.22);
+  // على الشاشة الطولية المكنة تقف قدام الباب علشان تبان
+  const placeRider = tall => tall ? rider.g.position.set(.15, 0, 10.3) : rider.g.position.set(-3.25, 0, 8.9);
+  const crew = [
+    PP.staff(world, 6.25, 1.9, -Math.PI / 2 + .25, { skin: 0xd9a075, hijab: true, pose: 'serve', load: g => { for (let i = 0; i < 3; i++) cookie(g, -.17 + i * .17, .012, 0, C.dough, C.choco, .5); } }),
+    PP.staff(world, -6.85, 1.75, Math.PI / 2 - .2, { skin: 0xc68a5e, beard: true, pose: 'serve', load: g => { for (let i = 0; i < 4; i++) { donut(g, -.2 + i * .13, .012, 0); g.children.at(-1).scale.setScalar(.55); } } }),
+    PP.staff(world, -3.1, -3.45, -.15, { skin: 0xe0ab80, pose: 'work' }),
+    PP.staff(world, 2.25, -3.4, .15, { skin: 0xd59b70, hijab: true, pose: 'wave' }),
+    PP.staff(world, -1.55, 7.0, .12, { skin: 0xc98c62, pose: 'wave' }),
+    rider,
+  ];
 
   // steam over whatever just came out of the oven
   const puff = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,.9)'); g.addColorStop(.5, 'rgba(255,255,255,.35)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
@@ -301,6 +243,7 @@ export function buildScene(scene) {
     for (const p of steam) { const k = (t * .22 + p.o) % 1; p.s.position.set(p.x + Math.sin(t * 1.3 + p.o * 9) * .07 * k, p.y + k * .85, p.z); p.s.scale.setScalar(.12 + k * .34); p.s.material.opacity = Math.sin(k * Math.PI) * .34 * fresh; }
     glow.color.copy(glowBase).multiplyScalar(.9 + Math.sin(t * 7) * .06 + Math.sin(t * 17) * .04);
     swing.forEach((g, i) => g.rotation.z = Math.sin(t * 1.1 + i * 2) * .035);
+    crew.forEach(c => c.step(t));
     leaves.forEach((m, i) => { m.rotation.z = Math.sin(t * .9 + i) * .022; m.rotation.x = Math.sin(t * .7 + i * 2) * .018; });
   };
 
@@ -320,5 +263,6 @@ export function buildScene(scene) {
   slats.forEach(s => s.userData.keep = true);
   bake(world); stock.children.forEach(bake); bake(facade);
   for (const h of swing) bake(h);
-  return { animate, world, stock, facade, shutter, slats, neon, bulbs, points, tubes };
+  for (const c of crew) { c.step(0); const parts = []; c.g.traverse(o => o.isGroup && o.userData.live && parts.push(o)); parts.forEach(bake); parts.forEach((p, i) => i && p.children.forEach(m => { if (m.isMesh) m.castShadow = false; })); }
+  return { animate, placeRider, world, stock, facade, shutter, slats, neon, bulbs, points, tubes };
 }

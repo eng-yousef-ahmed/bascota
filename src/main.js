@@ -43,7 +43,7 @@ const settled = () => !tw && Math.abs(vel) < .01 && Math.abs(pos - near()) < .00
 
 function size() {
   W = innerWidth; H = innerHeight; if (!renderer) return;
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, Math.min(W, H) < 700 ? 1.75 : 2)); renderer.setSize(W, H, false); dirty = true;
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, Math.min(W, H) < 700 ? 1.75 : 2)); renderer.setSize(W, H, false); S?.placeRider(W / H < .85); dirty = true;
 }
 function placeCamera() {
   const c = camAt(pos), asp = W / H, over = clamp(2 - pos);
