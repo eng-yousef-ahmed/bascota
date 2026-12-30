@@ -91,6 +91,20 @@ function berry(p, x, y, z, s = 1) {
   for (let i = 0; i < 16; i++) { const a = i * 2.4, h = .025 + (i % 5) * .012, r = h < .06 ? .025 + h * .6 : .058 - (h - .06) * .2; ball(g, .0045, 0xf2d36b, Math.cos(a) * r, h, Math.sin(a) * r).castShadow = false; }
   for (let i = 0; i < 5; i++) { const l = ball(g, .022, C.leaf, Math.cos(i * 1.26) * .022, .096, Math.sin(i * 1.26) * .022); l.scale.set(1.4, .25, .6); l.rotation.y = -i * 1.26; }
 }
+function donut(p, x, y, z) {
+  const g = group(p, x, y, z);
+  const d = mesh(g, G('donut', () => new THREE.TorusGeometry(.075, .042, 16, 32)), M(0xd8892f, { roughness: .2, plain: true }), 0, .038, 0); d.rotation.x = Math.PI / 2;
+}
+function cinnamon(p, x, y, z) {
+  const g = group(p, x, y, z, rnd() * 6);
+  const path = new THREE.CatmullRomCurve3(Array.from({ length: 40 }, (_, i) => { const a = i / 39 * 16, r = .012 + i / 39 * .1; return new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r); }));
+  mesh(g, G('roll', () => new THREE.TubeGeometry(path, 120, .026, 8)), M(C.crust), 0, .03, 0);
+  mesh(g, G('icing', () => new THREE.TubeGeometry(path, 120, .01, 6)), M(0xfff6e6, { roughness: .25, plain: true }), 0, .056, 0);
+}
+function croissant(p, x, y, z) {
+  const g = group(p, x, y, z, (rnd() - .5) * .5);
+  for (let i = -3; i <= 3; i++) { const k = 1 - Math.abs(i) * .2, s = ball(g, .06, i % 2 ? C.crust : C.dough, i * .037, .05 * k, i * i * .007); s.scale.set(.75, k, k * 1.25); s.rotation.y = -i * .25; }
+}
 function cookie(p, x, y, z, base = C.dough, chip = C.choco, s = 1) {
   const g = group(p, x, y, z); g.scale.setScalar(s);
   baked(g, base, 0, .028, 0, .165, .05, .165, (rnd() * 4) | 0);
@@ -250,7 +264,7 @@ export function buildScene(scene) {
   point('oven', -5.2, 1.1, -4.2, 0xff7a22, 6, 5);
   // cooling rack
   const rk = group(world, -2.2, 0, -5.4); for (const a of [-.65, .65]) for (const b of [-.25, .25]) cyl(rk, .03, .03, 2, C.steel, a, 1, b, 8, { metalness: .7 });
-  for (let r = 0; r < 4; r++) { box(rk, 1.4, .04, .58, C.steel, 0, .35 + r * .5, 0, .01, { metalness: .7, roughness: .35 }); for (let i = 0; i < 5; i++) { if (r % 2) cookie(rk, -.52 + i * .26, .37 + r * .5, 0); else biscuit(rk, -.52 + i * .26, .37 + r * .5, 0); } }
+  for (let r = 0; r < 4; r++) { box(rk, 1.4, .04, .58, C.steel, 0, .35 + r * .5, 0, .01, { metalness: .7, roughness: .35 }); for (let i = 0; i < 5; i++) [croissant, donut, cinnamon, cookie][r](rk, -.52 + i * .26, .37 + r * .5, 0); }
   counter(world, -4.2, -2.4, 2.8, 1.25);
   const bd = group(world, -4.2, .95, -2.4);
   box(bd, 1.2, .025, .8, 0xf1e2c4, -.45, .012, 0, .01); cyl(bd, .36, .36, .035, C.dough, -.5, .042, 0, 36);

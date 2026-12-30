@@ -1,12 +1,18 @@
 <canvas id="cv" tabindex="0" aria-label="Bascota 3D bakery"></canvas>
 <a class="ui logo d" href="#" id="logo"><img class="brandimg" alt="Bascota"><span id="word" hidden></span></a>
 <nav class="ui card modes l" aria-label="View"><button data-m="1"></button><button data-m="walk"></button><button data-m="0"></button></nav>
-<div class="ui tools"><button class="card langbtn l" id="lang"></button><button class="boxbtn l" id="boxbtn" aria-expanded="false"><span id="boxt"></span><b id="cnt">0</b></button></div>
-<header class="ui head" id="head" aria-live="polite"><h1 class="d"></h1><p></p></header>
+<div class="ui tools"><button class="card menubtn l" id="menubtn" aria-haspopup="dialog"></button><button class="card langbtn l" id="lang"></button><button class="boxbtn l" id="boxbtn" aria-expanded="false"><span id="boxt"></span><b id="cnt">0</b></button></div>
+<header class="ui head" id="head" aria-live="polite"><h1 class="d"></h1><p></p><button class="cta l" id="headmenu"></button></header>
 <div class="ui card panel" id="panel" role="group"></div>
 <div class="ui card map" id="map"></div>
 <div id="pins"></div>
 <div class="ui hint" id="hint" hidden></div>
 <nav class="ui card chips l" id="chips"></nav>
+<nav class="ui rail" id="rail"></nav>
+<section class="menu" id="menu" role="dialog" aria-modal="true" aria-labelledby="menut" hidden>
+<div class="mhead"><h2 class="d" id="menut"></h2><div class="mtools"><button class="boxbtn l" id="menubox"><span></span><b></b></button><button class="x" id="menux">×</button></div></div>
+<div class="tabs l" id="tabs"></div><div class="grid" id="grid"></div><small id="mnote"></small>
+</section>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" hidden></div>
 <aside class="ui card box" id="box"></aside>
 <div class="veil" id="veil"><img class="brandimg" alt="Bascota"></div>
