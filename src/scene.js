@@ -223,13 +223,13 @@ export function buildScene(scene) {
   /* ---- الفريق ---- */
   const rider = PP.person(world, 'rider', -3.25, 8.9);
   // على الشاشة الطولية المكنة تقف قدام الباب علشان تبان
-  const placeRider = tall => tall ? rider.g.position.set(.15, 0, 10.3) : rider.g.position.set(-3.25, 0, 8.9);
+  const placeRider = tall => tall ? rider.home(.15, 10.3) : rider.home(-3.25, 8.9);
   const crew = [
-    PP.person(world, 'door', -1.6, 7.0),
-    PP.person(world, 'girl', 5.75, 2.0),
-    PP.person(world, 'door', -6.85, 1.75),
-    PP.person(world, 'girl', -3.1, -3.45),
-    PP.person(world, 'door', 2.2, -3.45),
+    PP.person(world, 'door', -1.6, 7.0, [[-1.6, 7, 6, 'welcome'], [-1.6, 7, 2, 'stand'], [-1.15, 7.45, 4, 'welcome']]),
+    PP.person(world, 'girl', 3.3, -3.35, [[3.2, -3.35, 4, 'work'], [4.1, -3.35, 3, 'place'], [5.1, -3.35, 4, 'work']]),
+    PP.person(world, 'cashier', 6.1, 2.2, [[6.05, 2.5, 4.5, 'offer'], [6.5, 3.9, 3, 'place'], [6.4, 1.3, 2.5, 'stand']]),
+    PP.person(world, 'baker', -3.4, -3.45, [[-4.1, -3.45, 5, 'knead'], [-2.5, -4.4, 3, 'place'], [-3.1, -3.6, 3, 'offer']]),
+    PP.person(world, 'door', -6.85, 1.9, [[-6.85, 1.9, 4, 'welcome'], [-6.8, 3.7, 3, 'stand'], [-6.95, 1.2, 3, 'stand']]),
     rider,
   ];
 
