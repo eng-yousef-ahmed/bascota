@@ -316,7 +316,7 @@ async function start() {
   const frame = now => { const raw = (now - t0) / 1000, dt = clamp(raw, 0, .1); t0 = now; step(dt); ui();
     if (!menu.hidden) { requestAnimationFrame(frame); return; }
     if (alive && raw < .5 && ++seen > 20) { slow = mix(slow || raw, raw, .05); if (seen > 90 && slow > .06) { if (renderer.getPixelRatio() > 1) { renderer.setPixelRatio(1); renderer.setSize(W, H, false); seen = 20; slow = 0; dirty = true; } else alive = false; } }
-    if (alive && now - lastLive > 32) { lastLive = now; S.animate(now / 1000, val.shelf); dirty = true; } if (dirty) { dirty = false; placeCamera(); renderer.render(scene, camera); placePins(); placeMap(); } requestAnimationFrame(frame); };
+    if (alive && now - lastLive > 32) { lastLive = now; S.animate(now / 1000, val.shelf); dirty = true; } if (dirty) { dirty = false; placeCamera(); S.face(camera, val.light); renderer.render(scene, camera); placePins(); placeMap(); } requestAnimationFrame(frame); };
   requestAnimationFrame(frame);
   requestAnimationFrame(() => requestAnimationFrame(() => $('#veil').classList.add('go')));
   window.__tour = { openMenu, go, set, setLang, get pos() { return pos; }, get calls() { return renderer.info.render.calls; }, jump(n) { pos = n; tw = null; applyFx(); dirty = true; }, openBox, add(k) { cart[k] = (cart[k] || 0) + 1; cartUI(); } };

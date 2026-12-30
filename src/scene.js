@@ -59,7 +59,7 @@ const plane = (p, w, h, tex, x, y, z, ry = 0, o = {}) => { const m = new THREE.M
 /* ---------- food ---------- */
 const F = makeFood({ G, M, mesh, group, box, cyl, ball, rnd: () => rnd(), C });
 const { cookie, biscuit, donut, cinnamon, croissant, cupcake, waffle, pancake, brownie, loaf, swiss, cheesecake, danish, cake, tray } = F;
-const PP = makePeople({ M, mesh, group, canvasTex: (...a) => canvasTex(...a), drawMark: (...a) => drawMark(...a) });
+const PP = makePeople({ group });
 function jar(p, x, y, z, c) { const g = group(p, x, y, z); cyl(g, .19, .19, .38, 0xffffff, 0, .19, 0, 20, { transparent: true, opacity: .2, roughness: .03, metalness: .1, envMapIntensity: 2.2, depthWrite: false }).castShadow = false; for (let i = 0; i < 9; i++) ball(g, .065, c, (rnd() - .5) * .2, .06 + i * .028, (rnd() - .5) * .2); cyl(g, .2, .2, .07, C.cocoa, 0, .42, 0); }
 function bagBox(p, x, y, z, s = 1) { const g = group(p, x, y, z, (rnd() - .5) * .25); g.scale.setScalar(s); box(g, .46, .24, .4, C.cream, 0, .12, 0, .02); box(g, .48, .07, .42, C.butter, 0, .27, 0, .02); box(g, .07, .32, .43, C.berry, 0, .155, 0, .01); }
 const leaves = [];
@@ -221,15 +221,15 @@ export function buildScene(scene) {
   pancake(tb, -.2, .785, 0); cheesecake(tb, .24, .785, .1, .5);
 
   /* ---- الفريق ---- */
-  const rider = PP.rider(world, -3.25, 8.9, -.22);
+  const rider = PP.person(world, 'rider', -3.25, 8.9);
   // على الشاشة الطولية المكنة تقف قدام الباب علشان تبان
   const placeRider = tall => tall ? rider.g.position.set(.15, 0, 10.3) : rider.g.position.set(-3.25, 0, 8.9);
   const crew = [
-    PP.staff(world, 6.25, 1.9, -Math.PI / 2 + .25, { skin: 0xd9a075, hijab: true, pose: 'serve', load: g => { for (let i = 0; i < 3; i++) cookie(g, -.17 + i * .17, .012, 0, C.dough, C.choco, .5); } }),
-    PP.staff(world, -6.85, 1.75, Math.PI / 2 - .2, { skin: 0xc68a5e, beard: true, pose: 'serve', load: g => { for (let i = 0; i < 4; i++) { donut(g, -.2 + i * .13, .012, 0); g.children.at(-1).scale.setScalar(.55); } } }),
-    PP.staff(world, -3.1, -3.45, -.15, { skin: 0xe0ab80, pose: 'work' }),
-    PP.staff(world, 2.25, -3.4, .15, { skin: 0xd59b70, hijab: true, pose: 'wave' }),
-    PP.staff(world, -1.55, 7.0, .12, { skin: 0xc98c62, pose: 'wave' }),
+    PP.person(world, 'door', -1.6, 7.0),
+    PP.person(world, 'girl', 5.75, 2.0),
+    PP.person(world, 'door', -6.85, 1.75),
+    PP.person(world, 'girl', -3.1, -3.45),
+    PP.person(world, 'door', 2.2, -3.45),
     rider,
   ];
 
@@ -263,6 +263,6 @@ export function buildScene(scene) {
   slats.forEach(s => s.userData.keep = true);
   bake(world); stock.children.forEach(bake); bake(facade);
   for (const h of swing) bake(h);
-  for (const c of crew) { c.step(0); const parts = []; c.g.traverse(o => o.isGroup && o.userData.live && parts.push(o)); parts.forEach(bake); parts.forEach((p, i) => i && p.children.forEach(m => { if (m.isMesh) m.castShadow = false; })); }
-  return { animate, placeRider, world, stock, facade, shutter, slats, neon, bulbs, points, tubes };
+  crew.forEach(c => c.step(0));
+  return { animate, placeRider, face: (cam, lit) => crew.forEach(c => c.face(cam, lit)), world, stock, facade, shutter, slats, neon, bulbs, points, tubes };
 }
