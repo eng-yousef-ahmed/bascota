@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildScene, logo } from './scene.js';
-import { P, NODES, FX, NODE_FX, T, CUR, WHATSAPP } from './data.js';
+import { P, NODES, FX, NODE_FX, T, CUR, WHATSAPP, CATS, ROOM_CATS } from './data.js';
+import { PHOTO } from './photos.js';
 
 const $ = s => document.querySelector(s), clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, mix = (a, b, t) => a + (b - a) * t, smooth = t => t * t * (3 - 2 * t);
 const reduce = matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -120,10 +121,10 @@ const PINS = [
   [to(2, 0, 0, 7.4), to(3, 4.4, 1, 3), to(4, -4.4, 1, 3), to(5, -4.2, 1, -3.2), to(6, 4.2, 1, -3.2)],
   [to(2, 0, .6, 7), to(3, 5.4, 1.5, 3), to(4, -5.4, 1.5, 3), to(5, -4.8, 2.2, -4.6), to(6, 4, 2.2, -4)],
   [to(3, 0, 1.5, 6.1)],
-  [it('box', 7.6, 1.95, 2.55), it('choc', 3.6, 1.15, 2.6), it('butter', 4.95, 1.1, 2.6), it('choc', 7.6, 1.1, 4.2), to(4, .5, 1.9, -0.6)],
-  [it('maamoul', -7.6, 1.85, 4.95), it('ghoraiba', -7.6, 1.85, 3.65), it('kunafa', -5.8, 1.2, 2.5), it('basbousa', -4.6, 1.2, 2.5), it('baklava', -3.4, 1.2, 2.5), to(5, -2.4, 1.6, .2)],
-  [it('butter', -2.2, 1.6, -5.1), it('choc', -4.2, 1.15, -2.4), it('box', -2.2, .6, -5.1), to(6, -.2, 1.5, -2.2)],
-  [it('choccake', 2.2, 1.55, -4.6), it('custom', 4, 2.0, -4.3), it('berry', 5.8, 1.55, -4.6), it('cup', 5.5, 2.0, -5.7), it('waffle', 3.4, 1.25, -2.3), it('brownie', 4.6, 1.25, -2.3), to(3, 6.6, 1.5, .1)],
+  [it('butter', 7.6, 1.95, 2.55), it('choc', 3.6, 1.15, 2.6), it('butter', 4.95, 1.1, 2.6), it('choc', 7.6, 1.1, 4.2), to(4, .5, 1.9, -0.6)],
+  [it('maamoul', -7.6, 1.85, 4.95), it('maamoulg', -7.6, 1.85, 3.65), it('kunafa', -5.8, 1.2, 2.5), it('basbousa', -4.6, 1.2, 2.5), it('baklava', -3.4, 1.2, 2.5), to(5, -2.4, 1.6, .2)],
+  [it('cinnamon', -2.2, 1.55, -5.1), it('donut', -2.2, 1.05, -5.1), it('croissant', -2.2, .55, -5.1), it('fiteer', -4.7, 1.1, -2.4), to(6, -.2, 1.5, -2.2)],
+  [it('choccake', 2.2, 1.55, -4.6), it('cheesecake', 4, 2.0, -4.3), it('pound', 5.8, 1.55, -4.6), it('muffin', 5.5, 2.0, -5.7), it('waffle', 3.4, 1.25, -2.3), it('brownie', 4.6, 1.25, -2.3), to(3, 6.6, 1.5, .1)],
 ];
 const pinsEl = $('#pins'); const all = [];
 PINS.forEach((list, n) => list.forEach(p => {
@@ -135,19 +136,58 @@ function pinsText() {
   for (const p of all) {
     if (p.to !== undefined) { p.el.innerHTML = `<button class="tag l">${NODES[p.to][lang][0]}</button>`; p.el.firstChild.onclick = () => go(p.to); continue; }
     const [name, desc] = P[p.id][lang];
-    p.el.innerHTML = `<button class="dot" aria-label="${name}" aria-expanded="false"></button><div class="card pop"><h3 class="d">${name}</h3><p>${desc}</p><div class="row"><b>${money(P[p.id].e)}</b><button class="cta l" ${on.shelf ? '' : 'disabled'}>${on.shelf ? t().add : t().soon}</button></div></div>`;
+    p.el.innerHTML = `<button class="dot" aria-label="${name}" aria-expanded="false"></button><div class="card pop"><img src="${PHOTO[p.id]}" alt=""><h3 class="d">${name}</h3><p>${desc}</p><div class="row"><b>${money(P[p.id].e)}</b><button class="cta l" ${on.shelf ? '' : 'disabled'}>${on.shelf ? t().add : t().soon}</button></div></div>`;
     p.el.firstChild.onclick = () => { const o = p.el.classList.contains('open'); closePins(); if (!o) { p.el.classList.add('open'); p.el.firstChild.setAttribute('aria-expanded', 'true'); } dirty = true; };
     const c = p.el.querySelector('.cta');
     c.onclick = () => { cart[p.id] = (cart[p.id] || 0) + 1; cartUI(); const k = $('#cnt'); k.classList.remove('hit'); void k.offsetWidth; k.classList.add('hit'); c.textContent = t().added; setTimeout(() => c.textContent = on.shelf ? t().add : t().soon, 900); };
   }
 }
+/* ---------- menu, room photos, product sheet ---------- */
+const menu = $('#menu'), grid = $('#grid'), tabs = $('#tabs'), rail = $('#rail'), sheet = $('#sheet');
+let cat = 'all', opener = null, railFor = '';
+const addLabel = () => on.shelf ? t().add : t().soon;
+function addTo(id, btn) {
+  cart[id] = (cart[id] || 0) + 1; cartUI(); const k = $('#cnt'); k.classList.remove('hit'); void k.offsetWidth; k.classList.add('hit');
+  btn.textContent = t().added; setTimeout(() => btn.textContent = addLabel(), 900);
+}
+const card = id => { const [name, desc] = P[id][lang]; return `<article class="item"><button class="pic" data-see="${id}" aria-label="${name}"><img src="${PHOTO[id]}" alt="${name}" loading="lazy" decoding="async"></button><div class="txt"><h3>${name}</h3><p>${desc}</p><div class="row"><b>${money(P[id].e)}</b><button class="cta l" data-add="${id}" ${on.shelf ? '' : 'disabled'}>${addLabel()}</button></div></div></article>`; };
+function drawMenu() {
+  const s = t(); $('#menut').textContent = s.menu; $('#mnote').textContent = s.sample; $('#menux').setAttribute('aria-label', s.close);
+  tabs.innerHTML = [{ id: 'all', ar: s.all, en: s.all }, ...CATS].map(c => `<button data-cat="${c.id}" aria-pressed="${c.id === cat}">${c[lang]}</button>`).join('');
+  grid.innerHTML = Object.keys(P).filter(id => cat === 'all' || P[id].c === cat).map(card).join('');
+}
+function openMenu(o, c = 'all') {
+  if (o) { opener = document.activeElement; cat = c; closePins(); openBox(false); drawMenu(); menu.hidden = false; menu.scrollTop = 0; $('#menux').focus(); }
+  else { menu.hidden = true; opener?.focus?.(); dirty = true; }
+  document.body.classList.toggle('inmenu', o);
+}
+function openSheet(id) {
+  if (!id) { sheet.hidden = true; return; }
+  sheet.innerHTML = `<div class="inner"><button class="x" aria-label="${t().close}">×</button>${card(id)}</div>`; sheet.hidden = false; sheet.querySelector('.x').focus();
+}
+function fillRail(r) {
+  const cats = ROOM_CATS[r] || [], key = cats.join() + lang;
+  if (key === railFor) return; railFor = key;
+  rail.innerHTML = Object.keys(P).filter(id => cats.includes(P[id].c)).map(id => `<button class="card" data-see="${id}"><img src="${PHOTO[id]}" alt=""><span>${P[id][lang][0]}</span><b>${money(P[id].e)}</b></button>`).join('');
+  rail.hidden = !cats.length; rail.scrollTop = 0; rail.scrollLeft = 0; document.body.classList.toggle('hasrail', !!cats.length);
+}
+document.addEventListener('click', e => {
+  const a = e.target.closest('[data-add]'), v = e.target.closest('[data-see]'), c = e.target.closest('[data-cat]');
+  if (a) addTo(a.dataset.add, a); else if (v) openSheet(v.dataset.see); else if (c) { cat = c.dataset.cat; drawMenu(); menu.scrollTop = 0; }
+});
+sheet.onclick = e => { if (e.target === sheet || e.target.closest('.x')) openSheet(null); };
+$('#menubtn').onclick = () => openMenu(true);
+$('#menux').onclick = () => openMenu(false);
+$('#menubox').onclick = () => openBox(true);
+$('#headmenu').onclick = () => { const r = tw ? tw.to : near(), c = ROOM_CATS[r]; openMenu(true, c?.length === 1 ? c[0] : 'all'); };
+
 function closePins() { document.querySelectorAll('.pin.open').forEach(p => { p.classList.remove('open'); p.firstChild.setAttribute('aria-expanded', 'false'); }); }
 const tmp = V(0, 0, 0);
 function placePins() {
   const n = settled() ? near() : -1;
   for (const p of all) {
     let show = p.n === n, x, y;
-    if (show) { tmp.copy(p.at).project(camera); x = (tmp.x * .5 + .5) * W; y = (.5 - tmp.y * .5) * H; show = tmp.z < 1 && x > 24 && x < W - 24 && y > 70 && y < H - 100; }
+    if (show) { tmp.copy(p.at).project(camera); x = (tmp.x * .5 + .5) * W; y = (.5 - tmp.y * .5) * H; show = tmp.z < 1 && x > 24 && x < W - 24 && y > 70 && y < H - (W < 821 && ROOM_CATS[n] ? 250 : 100); }
     p.el.classList.toggle('off', !show); if (!show) { p.el.classList.remove('open'); continue; }
     p.el.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`;
     if (p.to === undefined) { const pw = Math.min(290, W - 24); const left = clamp(x - pw / 2, 12, W - pw - 12); const pop = p.el.lastChild; pop.style.left = (left - x) + 'px'; pop.style.width = pw + 'px'; p.el.classList.toggle('down', y < H * .45); }
@@ -158,7 +198,7 @@ function placePins() {
 const chips = $('#chips'), panel = $('#panel'), head = $('#head'), hint = $('#hint'), map = $('#map');
 NODES.forEach((n, i) => { if (i < 2) return; const b = document.createElement('button'); b.onclick = () => go(i); n.chip = b; chips.append(b); });
 FX.forEach(f => { const b = document.createElement('button'); b.setAttribute('role', 'switch'); b.onclick = () => set(f.id, !on[f.id]); f.el = b; panel.append(b); });
-function set(id, v) { if (on[id] === v) return; on[id] = v; FX.find(f => f.id === id).el.setAttribute('aria-checked', v); document.body.classList.toggle('night', !on.light); if (id === 'shelf') { closePins(); pinsText(); } dirty = true; }
+function set(id, v) { if (on[id] === v) return; on[id] = v; FX.find(f => f.id === id).el.setAttribute('aria-checked', v); document.body.classList.toggle('night', !on.light); if (id === 'shelf') { closePins(); pinsText(); if (!menu.hidden) drawMenu(); } dirty = true; }
 let lastRoom = 2;
 document.querySelectorAll('.modes button').forEach(b => b.onclick = () => { const m = b.dataset.m; if (m === 'walk') { if (near() < 2 || (tw && tw.to < 2)) go(lastRoom); } else go(+m); });
 $('#logo').onclick = e => { e.preventDefault(); go(1); };
@@ -177,7 +217,8 @@ function ui() {
   const r = tw ? tw.to : near(), n = NODES[r];
   document.body.classList.toggle('walk', pos > 1.4);
   if (r !== headNow) {
-    headNow = r; head.classList.remove('sw'); void head.offsetWidth; head.firstElementChild.textContent = n[lang][1]; head.lastElementChild.textContent = n[lang][2]; head.classList.add('sw');
+    fillRail(r);
+    headNow = r; head.classList.remove('sw'); void head.offsetWidth; head.firstElementChild.textContent = n[lang][1]; head.querySelector('p').textContent = n[lang][2]; head.classList.add('sw');
     if (r > 1) lastRoom = r; NODES.forEach((N, i) => N.chip && N.chip.setAttribute('aria-current', i === r));
     if (W < 821 && n.chip) n.chip.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
     document.querySelectorAll('.modes button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === 'walk' ? r > 1 : +b.dataset.m === r));
@@ -200,7 +241,7 @@ function orderText() {
 }
 function cartUI() {
   store.set('cart', cart);
-  const s = t(), K = ids(), q = K.reduce((a, k) => a + cart[k], 0); $('#cnt').textContent = num(q);
+  const s = t(), K = ids(), q = K.reduce((a, k) => a + cart[k], 0); $('#cnt').textContent = num(q); $('#menubox b').textContent = num(q); $('#menubox span').textContent = s.cart;
   const x = `<button class="x" id="x" aria-label="${s.close}">×</button>`;
   if (!K.length) { box.innerHTML = `${x}<h2 class="d">${s.empty}</h2><p>${s.emptyP}</p><button class="cta l wide" id="toc">${s.go}</button>`; $('#toc').onclick = () => go(3); }
   else {
@@ -233,7 +274,7 @@ function setLang(l) {
   NODES.forEach(n => n.chip && (n.chip.textContent = n[l][0]));
   FX.forEach(f => { f.el.innerHTML = `<span>${f[l]}</span><i></i>`; f.el.setAttribute('aria-checked', on[f.id]); });
   $('#word').textContent = s.brand; $('#boxt').textContent = s.cart; $('#lang').textContent = l === 'ar' ? 'EN' : 'ع';
-  headNow = -1; hintNow = undefined; pinsText(); drawMap(); cartUI(); dirty = true;
+  headNow = -1; hintNow = undefined; railFor = ''; $('#menubtn').textContent = s.menu; $('#headmenu').textContent = s.see; openSheet(null); pinsText(); drawMap(); drawMenu(); cartUI(); dirty = true;
 }
 $('#lang').onclick = () => setLang(lang === 'ar' ? 'en' : 'ar');
 
@@ -246,8 +287,8 @@ const end = () => { if (drag && drag.m < 6) closePins(); drag = null; cv.classLi
 cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
 cv.addEventListener('wheel', e => { e.preventDefault(); if (pos < 1 || (tw && tw.to < 1)) return; tw = null; closePins(); vel = clamp(vel + e.deltaY * .0022, -.8, .8); wheelT = .14; hinted++; }, { passive: false });
 addEventListener('keydown', e => {
-  if (e.code === 'Escape') { if (box.classList.contains('open')) openBox(false); else if ($('.pin.open')) closePins(); else go(1); return; }
-  if (e.metaKey || e.ctrlKey || e.altKey || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+  if (e.code === 'Escape') { if (!sheet.hidden) openSheet(null); else if (box.classList.contains('open')) openBox(false); else if (!menu.hidden) openMenu(false); else if ($('.pin.open')) closePins(); else go(1); return; }
+  if (!menu.hidden || !sheet.hidden || e.metaKey || e.ctrlKey || e.altKey || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
   if (/^(Key[WASD]|Arrow)/.test(e.code)) { e.preventDefault(); if (!keys[e.code]) { keys[e.code] = 1; tw = null; closePins(); hinted++; } }
 });
 addEventListener('keyup', e => keys[e.code] = 0); addEventListener('blur', () => { for (const k in keys) keys[k] = 0; });
@@ -273,10 +314,11 @@ async function start() {
   let t0 = performance.now();
   let lastLive = 0, slow = 0, seen = 0, alive = !reduce;
   const frame = now => { const raw = (now - t0) / 1000, dt = clamp(raw, 0, .1); t0 = now; step(dt); ui();
+    if (!menu.hidden) { requestAnimationFrame(frame); return; }
     if (alive && raw < .5 && ++seen > 20) { slow = mix(slow || raw, raw, .05); if (seen > 90 && slow > .06) { if (renderer.getPixelRatio() > 1) { renderer.setPixelRatio(1); renderer.setSize(W, H, false); seen = 20; slow = 0; dirty = true; } else alive = false; } }
     if (alive && now - lastLive > 32) { lastLive = now; S.animate(now / 1000, val.shelf); dirty = true; } if (dirty) { dirty = false; placeCamera(); renderer.render(scene, camera); placePins(); placeMap(); } requestAnimationFrame(frame); };
   requestAnimationFrame(frame);
   requestAnimationFrame(() => requestAnimationFrame(() => $('#veil').classList.add('go')));
-  window.__tour = { go, set, setLang, get pos() { return pos; }, get calls() { return renderer.info.render.calls; }, jump(n) { pos = n; tw = null; applyFx(); dirty = true; }, openBox, add(k) { cart[k] = (cart[k] || 0) + 1; cartUI(); } };
+  window.__tour = { openMenu, go, set, setLang, get pos() { return pos; }, get calls() { return renderer.info.render.calls; }, jump(n) { pos = n; tw = null; applyFx(); dirty = true; }, openBox, add(k) { cart[k] = (cart[k] || 0) + 1; cartUI(); } };
 }
 start();
