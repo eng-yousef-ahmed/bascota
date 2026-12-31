@@ -2,7 +2,7 @@
 """يبني موظفين 3D من نموذج MakeHuman (CC0) + وشوش من الصور.
 الاستخدام: build_people.py <makehuman/data> <photos-dir> <dir فيه node_modules/@mediapipe/face_mesh>"""
 import json, base64, sys, io
-import numpy as np, fast_simplification
+import numpy as np, fast_simplification, cv2
 from scipy.spatial import ConvexHull
 from PIL import Image, ImageDraw, ImageFilter
 from scipy.interpolate import RBFInterpolator
@@ -138,6 +138,7 @@ for name, (photo, kind, height) in CHARS.items():
     dist = np.where(cross.sum(1) % 2 == 1, dist, -dist)
     N = normals(v, body)
     fw = np.zeros(len(v)); fw[hv] = sm(-.04 * fwid, .07 * fwid, dist) * sm(.05, .4, N[hv, 2]) * (v[hv, 2] > eyes[0][2] - .085)
+    oc_world = lm3[OVAL].mean(0)
     inside = np.zeros(len(v), bool); inside[hv] = (dist > .02 * fwid) & (v[hv, 2] > eyes[0][2] - .07)
     # قص الوش من الصورة
     side = max(np.ptp(oval[:, 0]), np.ptp(oval[:, 1])) * 1.3; x0, y0 = oc - side / 2
@@ -146,7 +147,13 @@ for name, (photo, kind, height) in CHARS.items():
     pa = np.array(photo_im)
     cheek = np.concatenate([pa[int(y) - 5: int(y) + 5, int(x) - 5: int(x) + 5].reshape(-1, 3) for x, y in ph[[50, 280, 205, 425], :2]])
     skin = '#%02x%02x%02x' % tuple(int(c) for c in np.median(cheek, axis=0))
-    buf = io.BytesIO(); crop_im.resize((512, 512), Image.LANCZOS).filter(ImageFilter.UnsharpMask(2, 20, 3)).save(buf, 'WEBP', quality=90)
+    tex = crop_im.resize((512, 512), Image.LANCZOS)
+    if side < 300:   # صورة صغيرة: تنعيم البقع من غير ما الملامح تضيع
+        yc = cv2.cvtColor(np.array(tex), cv2.COLOR_RGB2YCrCb)
+        yc[..., 0] = cv2.bilateralFilter(cv2.bilateralFilter(yc[..., 0], 11, 30, 7), 9, 22, 5)
+        yc[..., 1:] = cv2.GaussianBlur(yc[..., 1:], (0, 0), 7)
+        tex = Image.fromarray(cv2.cvtColor(yc, cv2.COLOR_YCrCb2RGB))
+    buf = io.BytesIO(); tex.filter(ImageFilter.UnsharpMask(2, 20, 3)).save(buf, 'WEBP', quality=90)
 
     N_all = normals(v, tris([f for k in ('body', 'helper-l-eye', 'helper-r-eye', 'helper-skirt') for f in faces[k]]))
     waist = pivots[1][1] - .02; neck = pivots[3][1]; knee = pivots[12][1] - .04
@@ -160,6 +167,37 @@ for name, (photo, kind, height) in CHARS.items():
         if uv is not None:
             gr['uv'] = b64(np.round(np.clip(uv, -1, 2) * 10000).astype('<i2')); gr['fw'] = b64(np.round(fwv * 255).astype('u1'))
         groups.append(gr)
+    def tube(key, path, src_ids, r, closed, smooth=40):
+        path = np.array(path, float)
+        for _ in range(smooth):
+            q = path.copy(); q[1:-1] = .5 * path[1:-1] + .25 * (path[:-2] + path[2:])
+            if closed: q[0] = .5 * path[0] + .25 * (path[-1] + path[1]); q[-1] = .5 * path[-1] + .25 * (path[-2] + path[0])
+            path = q
+        n = len(path); P = []; T = []; S = []; K = 6
+        for i in range(n):
+            t = path[(i + 1) % n if closed else min(i + 1, n - 1)] - path[(i - 1) % n if closed else max(i - 1, 0)]; t /= np.linalg.norm(t) + 1e-12
+            a = np.cross(t, [0, 0, 1] if abs(t[2]) < .9 else [1, 0, 0]); a /= np.linalg.norm(a); b = np.cross(t, a)
+            for k in range(K):
+                an = 2 * np.pi * k / K; P.append(path[i] + r * (np.cos(an) * a + np.sin(an) * b)); S.append(SW[src_ids[i]])
+        for i in range(n if closed else n - 1):
+            j = (i + 1) % n
+            for k in range(K):
+                a0, a1, b0, b1 = i * K + k, i * K + (k + 1) % K, j * K + k, j * K + (k + 1) % K
+                T += [(a0, a1, b0), (a1, b1, b0)]
+        top, w = skin4(np.array(S)); add(key, np.array(P), np.array(T), top, w)
+    def loops(edges_):
+        adj_ = {}
+        for a, b in edges_: adj_.setdefault(a, []).append(b); adj_.setdefault(b, []).append(a)
+        seen = set(); out_ = []
+        for start in sorted(adj_, key=lambda k: len(adj_[k]) != 1):
+            if start in seen: continue
+            path = [start]; seen.add(start)
+            while True:
+                nxt = [x for x in adj_[path[-1]] if x not in seen]
+                if not nxt: break
+                path.append(nxt[0]); seen.add(nxt[0])
+            if len(path) > 7: out_.append((path, path[0] in adj_[path[-1]]))
+        return out_
     def skin4(S):
         S = S.copy(); S[S.sum(axis=1) == 0, 0] = 1
         top = np.argsort(-S, axis=1)[:, :4]; return top, np.take_along_axis(S, top, axis=1)
@@ -216,6 +254,9 @@ for name, (photo, kind, height) in CHARS.items():
         vo = np.zeros(len(P)); cnt = np.zeros(len(P))
         for i, t in enumerate(T): vo[t] += off[part[i]]; cnt[t] += 1
         Po = P + nn * (vo / np.maximum(cnt, 1))[:, None]
+        for key, pair, r in (('hat', None, .0035), ('shirt', 'skin', .0065)):
+            es = [e for e, f in edges.items() if len(f) == 2 and part[f[0]] != part[f[1]] and key in (part[f[0]], part[f[1]]) and (pair is None or pair in (part[f[0]], part[f[1]]))]
+            for path, closed in loops(es): tube(key, Po[path], src[path], r, closed)
         for key in off:
             if key == 'shoes': continue
             Tk = T[part == key]
@@ -225,6 +266,13 @@ for name, (photo, kind, height) in CHARS.items():
             uv = fwv = None
             if key == 'face': uv = np.stack([px[src[u]], 1 - py[src[u]]], axis=1); fwv = fw[src[u]]
             add(key, Po[u], inv.reshape(-1, 3), top, w, uv, fwv)
+    if hijab:
+        rim = []; ids_ = []
+        for x, y in oc_world + (lm3[OVAL] - oc_world) * 1.08:
+            near_ = hv[(np.hypot(v[hv, 0] - x, v[hv, 1] - y) < .014)]
+            if not len(near_): near_ = hv[[np.argmin(np.hypot(v[hv, 0] - x, v[hv, 1] - y) - v[hv, 2])]]
+            i_ = near_[np.argmax(v[near_, 2])]; rim.append((x, y, v[i_, 2] + .004)); ids_.append(i_)
+        tube('hijab', rim, ids_, .0095, True, 4)
     # عينين
     ey = tris(faces['helper-l-eye'] + faces['helper-r-eye']); u, inv = np.unique(ey, return_inverse=True)
     top, w = skin4(SW[u]); add('face', v[u], inv.reshape(-1, 3), top, w, np.stack([px[u], 1 - py[u]], axis=1), np.ones(len(u)))
