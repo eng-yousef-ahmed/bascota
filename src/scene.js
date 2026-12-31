@@ -59,7 +59,7 @@ const plane = (p, w, h, tex, x, y, z, ry = 0, o = {}) => { const m = new THREE.M
 /* ---------- food ---------- */
 const F = makeFood({ G, M, mesh, group, box, cyl, ball, rnd: () => rnd(), C });
 const { cookie, biscuit, donut, cinnamon, croissant, cupcake, waffle, pancake, brownie, loaf, swiss, cheesecake, danish, cake, tray } = F;
-const PP = makePeople({ group });
+const PP = makePeople({ group, mesh, M, canvasTex: (...a) => canvasTex(...a), drawMark: (...a) => drawMark(...a) });
 function jar(p, x, y, z, c) { const g = group(p, x, y, z); cyl(g, .19, .19, .38, 0xffffff, 0, .19, 0, 20, { transparent: true, opacity: .2, roughness: .03, metalness: .1, envMapIntensity: 2.2, depthWrite: false }).castShadow = false; for (let i = 0; i < 9; i++) ball(g, .065, c, (rnd() - .5) * .2, .06 + i * .028, (rnd() - .5) * .2); cyl(g, .2, .2, .07, C.cocoa, 0, .42, 0); }
 function bagBox(p, x, y, z, s = 1) { const g = group(p, x, y, z, (rnd() - .5) * .25); g.scale.setScalar(s); box(g, .46, .24, .4, C.cream, 0, .12, 0, .02); box(g, .48, .07, .42, C.butter, 0, .27, 0, .02); box(g, .07, .32, .43, C.berry, 0, .155, 0, .01); }
 const leaves = [];
@@ -221,15 +221,16 @@ export function buildScene(scene) {
   pancake(tb, -.2, .785, 0); cheesecake(tb, .24, .785, .1, .5);
 
   /* ---- الفريق ---- */
-  const rider = PP.person(world, 'rider', -3.25, 8.9);
+  const rider = PP.rider(world, -3.25, 8.9, 0);
   // على الشاشة الطولية المكنة تقف قدام الباب علشان تبان
   const placeRider = tall => tall ? rider.home(.15, 10.3) : rider.home(-3.25, 8.9);
+  const L = Math.PI / 2;
   const crew = [
-    PP.person(world, 'door', -1.6, 7.0, [[-1.6, 7, 6, 'welcome'], [-1.6, 7, 2, 'stand'], [-1.15, 7.45, 4, 'welcome']]),
-    PP.person(world, 'girl', 3.3, -3.35, [[3.2, -3.35, 4, 'work'], [4.1, -3.35, 3, 'place'], [5.1, -3.35, 4, 'work']]),
-    PP.person(world, 'cashier', 6.1, 2.2, [[6.05, 2.5, 4.5, 'offer'], [6.5, 3.9, 3, 'place'], [6.4, 1.3, 2.5, 'stand']]),
-    PP.person(world, 'baker', -3.4, -3.45, [[-4.1, -3.45, 5, 'knead'], [-2.5, -4.4, 3, 'place'], [-3.1, -3.6, 3, 'offer']]),
-    PP.person(world, 'door', -6.85, 1.9, [[-6.85, 1.9, 4, 'welcome'], [-6.8, 3.7, 3, 'stand'], [-6.95, 1.2, 3, 'stand']]),
+    PP.person(world, 'door', [[-1.6, 7, 6, 'welcome', 0], [-1.6, 7, 2, 'stand', .3], [-1.15, 7.5, 4, 'welcome', -.15]], { hat: 'chef' }),
+    PP.person(world, 'girl', [[3.2, -3.3, 6, 'work', 0], [4.1, -3.7, 3.5, 'place', Math.PI], [5.0, -3.3, 6, 'work', -.2]], { hat: 'net' }),
+    PP.person(world, 'cashier', [[6.0, 2.5, 5, 'offer', -L], [6.7, 3.9, 3, 'place', L], [6.2, 1.4, 3, 'offer', -L + .4]], { hat: 'cap', prop: 'box' }),
+    PP.person(world, 'baker', [[-4.1, -3.45, 9, 'knead', 0], [-2.35, -4.6, 3.5, 'place', Math.PI], [-3.1, -3.6, 3, 'stand', .1]], { hat: 'skull', prop: 'tray' }),
+    PP.person(world, 'door', [[-6.8, 1.9, 4, 'work', L], [-6.8, 3.7, 4, 'welcome', L - .2], [-6.95, 1.1, 3, 'stand', L]], { hat: 'chef' }),
     rider,
   ];
 
