@@ -7,7 +7,7 @@ const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
 const [HIPS, SPINE, CHEST, NECK, HEAD, UAL, FAL, HAL, UAR, FAR, HAR, THL, SHL, FTL, THR, SHR, FTR] = Array.from({ length: 17 }, (_, i) => i);
 const dec = (s, T) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new T(u.buffer); };
 const lerpA = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
-const HAIR = { baker: 0x8d857c, door: 0x1c120c, rider: 0x1c120c, girl: 0x23150d, cashier: 0x23150d };
+const HAIR = { baker: 0x8d857c, door: 0x1c120c, rider: 0x1c120c, girl: 0x23150d, cashier: 0x23150d, server: 0x17100b };
 
 export default function makePeople({ group, mesh, M, canvasTex, drawMark }) {
   const COCOA = 0x4a1e0c, CREAM = 0xeadfc6, BUTTER = 0xe8a22e, WHITE = 0xf6f3ec;
@@ -17,7 +17,7 @@ export default function makePeople({ group, mesh, M, canvasTex, drawMark }) {
   const sph = (g, r, m, x, y, z) => mesh(g, new THREE.SphereGeometry(r, 24, 16), m, x, y, z);
   const faceMat = k => faceMats[k] || (faceMats[k] = (() => {
     const t = loader.load(DATA[k].face); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-    const m = new THREE.MeshStandardMaterial({ color: new THREE.Color(DATA[k].skin), map: t, roughness: .62, envMapIntensity: .5 });
+    const m = new THREE.MeshStandardMaterial({ color: new THREE.Color(k === 'cashier' ? 0x4a2a1c : DATA[k].skin), map: t, roughness: .62, envMapIntensity: .5 });
     m.onBeforeCompile = s => {
       s.vertexShader = 'attribute float fw; varying float vFw;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvFw = fw;');
       s.fragmentShader = 'varying float vFw;\n' + s.fragmentShader.replace('#include <map_fragment>', 'diffuseColor.rgb = mix(diffuseColor.rgb, texture2D(map, vMapUv).rgb, vFw);');
@@ -42,7 +42,7 @@ export default function makePeople({ group, mesh, M, canvasTex, drawMark }) {
     bones.forEach((b, i) => { const p = D.parents[i]; if (p < 0) b.position.copy(rest[i]); else { b.position.subVectors(rest[i], rest[p]); bones[p].add(b); } });
     g.add(bones[0]); g.updateMatrixWorld(true);
     const skeleton = new THREE.Skeleton(bones);
-    const look = { shirt: cloth(o.shirt ?? CREAM), pants: cloth(0x262326), shoes: cloth(0x17110d, .5), apron: cloth(COCOA), skin: M(new THREE.Color(D.skin).getHex(), { roughness: .62, plain: true }), hair: cloth(HAIR[name], .75), hijab: cloth(0x4a2a1c, .85), hat: cloth(WHITE) };
+    const look = { shirt: cloth(o.shirt ?? CREAM), pants: cloth(0x262326), shoes: cloth(0x17110d, .5), apron: cloth(COCOA), skin: M(new THREE.Color(D.skin).getHex(), { roughness: .62, plain: true }), hair: cloth(HAIR[name], .75), hijab: cloth(0x4a2a1c, .85), hat: cloth(o.hatColor ?? WHITE) };
     D.groups.forEach((d, i) => { const m = new THREE.SkinnedMesh(geo(name, i), d.m === 'face' ? faceMat(name) : look[d.m]); m.castShadow = true; m.frustumCulled = false; m.userData.keep = true; g.add(m); m.bind(skeleton); });
 
     // حاجات بتتركب على عضمة: مكانها بإحداثيات الجسم
@@ -55,7 +55,7 @@ export default function makePeople({ group, mesh, M, canvasTex, drawMark }) {
       const puff = (x, y, z, r) => { const p = part(HEAD, new THREE.SphereGeometry(r, 20, 14), w, x, y, z + H.cz - .012); p.scale.y = .82; };
       puff(0, cy + .175, 0, .095); for (let i = 0; i < 7; i++) puff(Math.cos(i * .9) * .065, cy + .155, Math.sin(i * .9) * .065, .058);
     }
-    if (o.hat === 'cap') { const br = part(HEAD, new THREE.CylinderGeometry(.07, .07, .008, 24, 1, false, -Math.PI / 2, Math.PI), cloth(WHITE), 0, H.eye + .066, H.cz + H.rz - .004); br.rotation.x = .16; br.scale.z = .75; }
+    if (o.hat === 'cap') { const br = part(HEAD, new THREE.CylinderGeometry(.07, .07, .008, 24, 1, false, -Math.PI / 2, Math.PI), cloth(o.hatColor ?? WHITE), 0, H.eye + .066, H.cz + H.rz - .004); br.rotation.x = .16; br.scale.z = .75; }
     if (o.hat === 'helmet') { const h = M(0xfbf3e4, { roughness: .18, metalness: .2, envMapIntensity: 1.5, plain: true, side: THREE.DoubleSide });
       dome(h, 1.3, top + .065, cy); part(HEAD, new THREE.TorusGeometry(1, .075, 8, 40), cloth(COCOA), 0, cy + .004, H.cz - .012).rotation.x = Math.PI / 2; const t = bones[HEAD].children.at(-1); t.scale.set(H.rx * 1.3, H.rz * 1.3, .14); }
     if (name === 'cashier') part(CHEST, new THREE.CylinderGeometry(.068, .17, .17, 28, 1, true), look.hijab, 0, rest[NECK].y - .055, rest[NECK].z + .01).scale.z = .78;

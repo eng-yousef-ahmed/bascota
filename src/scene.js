@@ -230,7 +230,7 @@ export function buildScene(scene) {
     PP.person(world, 'girl', [[3.2, -3.3, 6, 'work', 0], [4.1, -3.7, 3.5, 'place', Math.PI], [5.0, -3.3, 6, 'work', -.2]], { hat: 'net' }),
     PP.person(world, 'cashier', [[6.0, 2.5, 5, 'offer', -L], [6.7, 3.9, 3, 'place', L], [6.2, 1.4, 3, 'offer', -L + .4]], { hat: 'cap', prop: 'box' }),
     PP.person(world, 'baker', [[-4.1, -3.45, 9, 'knead', 0], [-2.35, -4.6, 3.5, 'place', Math.PI], [-3.1, -3.6, 3, 'stand', .1]], { hat: 'skull', prop: 'tray' }),
-    PP.person(world, 'door', [[-6.8, 1.9, 4, 'work', L], [-6.8, 3.7, 4, 'welcome', L - .2], [-6.95, 1.1, 3, 'stand', L]], { hat: 'chef' }),
+    PP.person(world, 'server', [[-6.8, 1.9, 4, 'work', L], [-6.8, 3.7, 4, 'welcome', L - .2], [-6.95, 1.1, 3, 'stand', L]], { hat: 'cap', hatColor: 0x5a3418 }),
     rider,
   ];
 

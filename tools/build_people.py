@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """يبني موظفين 3D من نموذج MakeHuman (CC0) + وشوش من الصور.
-الاستخدام: build_people.py <makehuman/data> <photos-dir>"""
+الاستخدام: build_people.py <makehuman/data> <photos-dir> <dir فيه node_modules/@mediapipe/face_mesh>"""
 import json, base64, sys, io
 import numpy as np, fast_simplification
 from scipy.spatial import ConvexHull
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFilter
+from scipy.interpolate import RBFInterpolator
+from face_landmarks import detect
 
-D, PH = sys.argv[1], sys.argv[2]
+D, PH, FM = sys.argv[1:4]
 V = []; faces = {}; g = None
 for line in open(D + '/3dobjs/base.obj'):
     p = line.split()
@@ -41,14 +43,35 @@ def target(v, name, k):
         p = line.split()
         if p and p[0] != '#': v[int(p[0])] += k * np.array([float(a) for a in p[1:4]])
 
-# الوش: (ملف الصورة، مربع القص، عين شمال، عين يمين، بق) بإحداثيات قص 480
+# (ملف الصورة، نوع الجسم، الطول)
 CHARS = {
-  'door':    ('dc360ec6', (340, 270, 510, 440), (170, 125), (313, 125), (242, 258), 'male-young', 1.74),
-  'cashier': ('9cdd206e', (350, 140, 510, 300), (170, 140), (318, 138), (248, 280), 'female-young', 1.64),
-  'baker':   ('fe717ca8', (355, 90, 515, 250), (167, 213), (305, 212), (232, 345), 'male-old', 1.72),
-  'girl':    ('79f241af', (420, 270, 590, 440), (100, 160), (262, 158), (188, 328), 'female-young', 1.66),
-  'rider':   ('eda1858b', (345, 270, 525, 450), (183, 99), (328, 101), (250, 247), 'male-young', 1.76),
+  'door':    ('dc360ec6', 'male-young', 1.74),
+  'cashier': ('9cdd206e', 'female-young', 1.64),
+  'baker':   ('fe717ca8', 'male-old', 1.72),
+  'girl':    ('79f241af', 'female-young', 1.66),
+  'rider':   ('eda1858b', 'male-young', 1.76),
+  'server':  ('b90e3dd0', 'male-young', 1.75),
 }
+OVAL = [10,338,297,332,284,251,389,356,454,323,361,288,397,365,379,378,400,377,152,148,176,149,150,136,172,58,132,93,234,127,162,21,54,103,67,109]
+def png(im):
+    b = io.BytesIO(); im.save(b, 'PNG'); return b.getvalue()
+sm = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
+def render_head(v, c, S=3200, size=900):
+    """رسمة أمامية للراس علشان نعرف مكان كل نقطة وش على النموذج"""
+    T = tris(faces['body']); T = T[v[T, 1].mean(axis=1) > c[1] - .17]
+    E = tris(faces['helper-l-eye'] + faces['helper-r-eye']); allT = np.concatenate([T, E]); N = normals(v, allT)
+    P = np.stack([(v[:, 0] - c[0]) * S + size / 2, size / 2 - (v[:, 1] - c[1]) * S], axis=1)
+    im = Image.new('RGB', (size, size), (90, 100, 110)); d = ImageDraw.Draw(im)
+    light = np.array([.25, .35, .9]); light /= np.linalg.norm(light)
+    eyes = set(E.ravel())
+    for t in allT[np.argsort(v[allT, 2].mean(axis=1))]:
+        k = .3 + .75 * max(0, float(N[t].mean(axis=0) @ light)); col = np.array([205, 150, 120])
+        if t[0] in eyes:
+            e = [p for p in eyecen if abs(p[0] - v[t[0], 0]) < .025]
+            r = np.hypot(*(v[t, :2].mean(axis=0) - e[0][:2])) if e else 1
+            col = np.array([50, 30, 20]) if r < .0065 else np.array([225, 220, 215])
+        d.polygon([tuple(P[i]) for i in t], fill=tuple(int(min(255, x)) for x in col * k))
+    return im
 def b64(a): return base64.b64encode(a.tobytes()).decode()
 def normals(P, T):
     n = np.zeros_like(P); f = np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]])
@@ -60,7 +83,7 @@ def tris(fl):
         for i in range(1, len(f) - 1): T.append((f[0], f[i], f[i + 1]))
     return np.array(T)
 out = {}
-for name, (photo, crop, eL, eR, mo, kind, height) in CHARS.items():
+for name, (photo, kind, height) in CHARS.items():
     v = V.copy()
     for eth, k in (('caucasian', .5), ('african', .25), ('asian', .25)): target(v, f'{eth}-{kind}', k)
     body = tris(faces['body']); used = np.unique(body)
@@ -74,27 +97,61 @@ for name, (photo, crop, eL, eR, mo, kind, height) in CHARS.items():
     tips = {'L': J(skel['bones']['finger3-3.L']['tail']), 'R': J(skel['bones']['finger3-3.R']['tail'])}
     eyes = sorted([H('eye.L'), H('eye.R')], key=lambda p: p[0])   # صورة: الشمال = x أصغر
     mouth = np.mean([J(skel['bones'][b]['tail']) for b in skel['bones'] if b.startswith('oris')], axis=0)
-    N = normals(v, body)
-    eyeY = (eyes[0][1] + eyes[1][1]) / 2; eyeX = (eyes[0][0] + eyes[1][0]) / 2
-    pe = np.array([(eL[0] + eR[0]) / 2, (eL[1] + eR[1]) / 2]); d = eR[0] - eL[0]; m = mo[1] - pe[1]
-    sx = d / (eyes[1][0] - eyes[0][0]); sy = m / (eyeY - mouth[1])
-    px = pe[0] + (v[:, 0] - eyeX) * sx; py = pe[1] - (v[:, 1] - eyeY) * sy
-    # وزن الصورة على الوش: بيضاوي ناعم، وعلى الأسطح اللي باصة لقدام بس
-    r = np.sqrt(((px - pe[0]) / (.98 * d)) ** 2 + ((py - (pe[1] + .5 * m)) / np.where(py < pe[1] + .5 * m, .5 * m + .58 * d, 1.12 * m)) ** 2)
-    sm = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
-    front = sm(.05, .45, N[:, 2]) * (v[:, 2] > eyes[0][2] - .085)
-    fw = (1 - sm(.82, 1.12, r)) * front
-    crop_im = Image.open(f'{PH}/{photo}-image.png').convert('RGB').crop(crop).resize((480, 480), Image.LANCZOS)
-    a = np.array(crop_im)
-    cheek = np.concatenate([a[int(pe[1] + .45 * m) - 8: int(pe[1] + .45 * m) + 8, int(x) - 8: int(x) + 8].reshape(-1, 3) for x in (eL[0] - 8, eR[0] + 8)])
-    skin = '#%02x%02x%02x' % tuple(int(c) for c in np.median(cheek, axis=0))
-    buf = io.BytesIO(); crop_im.resize((384, 384), Image.LANCZOS).save(buf, 'WEBP', quality=88)
-
+    eyeY = (eyes[0][1] + eyes[1][1]) / 2
+    global eyecen; eyecen = eyes
     dom = SW.argmax(axis=1)
+    c = np.array([0, eyeY - .03, 0]); S, size = 3200, 900
+    photo_im = Image.open(f'{PH}/{photo}-image.png').convert('RGB')
+    # قص حوالين الراس وتكبير علشان الموديل يشوف الوش كويس
+    boxes = {'door': (330, 250, 530, 450), 'cashier': (330, 120, 530, 320), 'baker': (335, 70, 535, 270), 'girl': (400, 250, 610, 460), 'rider': (335, 250, 535, 450)}
+    if name in boxes: photo_im = photo_im.crop(boxes[name])
+    photo_im = photo_im.resize((960, round(960 * photo_im.height / photo_im.width)), Image.LANCZOS)
+    rh = render_head(v, c)
+    mh, ph = detect(FM, [png(rh), png(photo_im)])
+    assert mh and ph, 'مفيش وش: ' + name
+    mh, ph = np.array(mh), np.array(ph)
+    mhw = np.stack([(mh[:, 0] - size / 2) / S + c[0], (size / 2 - mh[:, 1]) / S + c[1], -mh[:, 2] / S], axis=1)
+    pw = ph * [1, -1, -1]
+    # محاذاة تشابه (دوران + تكبير + إزاحة) من الصورة لإحداثيات النموذج
+    A, B = pw[:, :2] - pw[:, :2].mean(0), mhw[:, :2] - mhw[:, :2].mean(0)
+    U, sig, Vt = np.linalg.svd(A.T @ B); R = U @ Vt; k = sig.sum() / (A ** 2).sum()
+    target_xy = A @ R * k + mhw[:, :2].mean(0)
+    tz = pw[:, 2] * k; tz += np.median(mhw[:, 2] - tz)
+    disp = np.column_stack([target_xy - mhw[:, :2], np.clip(tz - mhw[:, 2], -.012, .012)])
+    ring = np.array([[.13 * np.cos(t), eyeY - .03 + .17 * np.sin(t)] for t in np.linspace(0, 2 * np.pi, 40, endpoint=False)])
+    warp = RBFInterpolator(np.vstack([mhw[:, :2], ring]), np.vstack([disp, np.zeros((40, 3))]), kernel='thin_plate_spline', smoothing=2e-5)
+    def moved(q):
+        d = warp(q[:, :2]); m = warp(q[:, :2] * [-1, 1]) * [-1, 1, 1]
+        return .65 * d + .35 * m
+    hv = np.flatnonzero((v[:, 1] > pivots[3][1] + .02) & (np.abs(v[:, 0]) < .14))
+    wt = sm(eyes[0][2] - .11, eyes[0][2] - .05, v[hv, 2]) * sm(pivots[3][1] + .02, pivots[3][1] + .07, v[hv, 1])
+    v = v.copy(); v[hv] += moved(v[hv]) * wt[:, None]
+    lm3 = mhw[:, :2] + moved(np.column_stack([mhw[:, :2], mhw[:, 2]]))[:, :2]
+    to_photo = RBFInterpolator(lm3, ph[:, :2], kernel='thin_plate_spline', smoothing=1e-7)
+    px = np.full(len(v), -1e4); py = px.copy()
+    q = to_photo(v[hv, :2]); px[hv], py[hv] = q[:, 0], q[:, 1]
+    oval = ph[OVAL, :2]; oc = oval.mean(0); oval = oc + (oval - oc) * 1.04; fwid = np.ptp(oval[:, 0])
+    a_, b_ = oval, np.roll(oval, -1, axis=0); pt = np.stack([px[hv], py[hv]], 1)[:, None, :]
+    t_ = np.clip(((pt - a_) * (b_ - a_)).sum(2) / ((b_ - a_) ** 2).sum(1), 0, 1)
+    dist = np.linalg.norm(pt - (a_ + t_[..., None] * (b_ - a_)), axis=2).min(1)
+    cross = ((a_[:, 1] > pt[..., 1]) != (b_[:, 1] > pt[..., 1])) & (pt[..., 0] < (b_[:, 0] - a_[:, 0]) * (pt[..., 1] - a_[:, 1]) / (b_[:, 1] - a_[:, 1] + 1e-9) + a_[:, 0])
+    dist = np.where(cross.sum(1) % 2 == 1, dist, -dist)
+    N = normals(v, body)
+    fw = np.zeros(len(v)); fw[hv] = sm(-.04 * fwid, .07 * fwid, dist) * sm(.05, .4, N[hv, 2]) * (v[hv, 2] > eyes[0][2] - .085)
+    inside = np.zeros(len(v), bool); inside[hv] = (dist > .02 * fwid) & (v[hv, 2] > eyes[0][2] - .07)
+    # قص الوش من الصورة
+    side = max(np.ptp(oval[:, 0]), np.ptp(oval[:, 1])) * 1.3; x0, y0 = oc - side / 2
+    crop_im = photo_im.crop((int(x0), int(y0), int(x0 + side), int(y0 + side)))
+    px = (px - int(x0)) / int(side); py = (py - int(y0)) / int(side)
+    pa = np.array(photo_im)
+    cheek = np.concatenate([pa[int(y) - 5: int(y) + 5, int(x) - 5: int(x) + 5].reshape(-1, 3) for x, y in ph[[50, 280, 205, 425], :2]])
+    skin = '#%02x%02x%02x' % tuple(int(c) for c in np.median(cheek, axis=0))
+    buf = io.BytesIO(); crop_im.resize((512, 512), Image.LANCZOS).filter(ImageFilter.UnsharpMask(2, 20, 3)).save(buf, 'WEBP', quality=90)
+
     N_all = normals(v, tris([f for k in ('body', 'helper-l-eye', 'helper-r-eye', 'helper-skirt') for f in faces[k]]))
     waist = pivots[1][1] - .02; neck = pivots[3][1]; knee = pivots[12][1] - .04
     female = 'female' in kind; hijab = name == 'cashier'
-    hatted = name in ('cashier', 'baker', 'girl')
+    hatted = name in ('cashier', 'baker', 'girl', 'server')
     off = {'shirt': .012, 'pants': .018, 'shoes': .016, 'hair': .007, 'hijab': .017, 'skin': 0, 'face': 0, 'hat': .026 if name != 'baker' else .017}
     groups = []
     def add(key, P, T2, top, w, uv=None, fwv=None):
@@ -110,7 +167,7 @@ for name, (photo, crop, eL, eR, mo, kind, height) in CHARS.items():
 
     # الجسم: الراس والباقي بيتبسطوا لوحدهم (الوصلة مستخبية في الرقبة)، والأقسام بتشترك في نفس النقط
     cen0 = v[body].mean(axis=1)
-    for region, keep in (('head', .7), ('body', .42)):
+    for region, keep in (('head', .92), ('body', .42)):
         sel = body[cen0[:, 1] > neck - .005] if region == 'head' else body[cen0[:, 1] <= neck + .008]
         ids, inv = np.unique(sel, return_inverse=True); T = inv.reshape(-1, 3)
         P, T = fast_simplification.simplify(v[ids].astype(np.float32), T.astype(np.int32), 1 - keep)
@@ -126,7 +183,7 @@ for name, (photo, crop, eL, eR, mo, kind, height) in CHARS.items():
             elif b in (6, 9): part[i] = 'shirt' if hijab else 'skin'
             elif b == 4 or (b == 3 and y > neck + .03):
                 if hatted and y > eyeY + .068 - (0 if hijab else .9 * max(0, pivots[4][2] + .05 - z)) and not (abs(x) > .062 and y < eyeY + .05): part[i] = 'hat'
-                elif ffw[i] > .03: part[i] = 'face'
+                elif inside[src[T[i]]].sum() >= 2 or (not hijab and ffw[i] > .03): part[i] = 'face'
                 elif hijab: part[i] = 'hijab'
                 elif b == 4 and (y > eyeY + .045 or (z < pivots[4][2] + .01 and y > eyeY - (.09 if female else .02))): part[i] = 'hair'
                 else: part[i] = 'face'
@@ -166,11 +223,11 @@ for name, (photo, crop, eL, eR, mo, kind, height) in CHARS.items():
             u, inv = np.unique(Tk, return_inverse=True)
             top, w = skin4(SW[src[u]])
             uv = fwv = None
-            if key == 'face': uv = np.stack([px[src[u]] / 480, 1 - py[src[u]] / 480], axis=1); fwv = fw[src[u]]
+            if key == 'face': uv = np.stack([px[src[u]], 1 - py[src[u]]], axis=1); fwv = fw[src[u]]
             add(key, Po[u], inv.reshape(-1, 3), top, w, uv, fwv)
     # عينين
     ey = tris(faces['helper-l-eye'] + faces['helper-r-eye']); u, inv = np.unique(ey, return_inverse=True)
-    top, w = skin4(SW[u]); add('face', v[u], inv.reshape(-1, 3), top, w, np.stack([px[u] / 480, 1 - py[u] / 480], axis=1), np.ones(len(u)))
+    top, w = skin4(SW[u]); add('face', v[u], inv.reshape(-1, 3), top, w, np.stack([px[u], 1 - py[u]], axis=1), np.ones(len(u)))
     used = np.unique(body)
     # جزمة: غلاف ناعم حوالين كل قدم
     feet = used[v[used, 1] < .115]
