@@ -21,11 +21,11 @@ export function suggest(budget, cats) {
 }
 
 export function helper(el, { lang, money, addAll }) {
-  const x = X[lang()], state = el._state ??= { budget: 150, cats: new Set(CATS.map(c => c.id)), pick: null };
+  const x = X[lang()], state = el._state ??= { budget: 500, cats: new Set(CATS.map(c => c.id)), pick: null };
   const draw = () => {
     const ids = Object.keys(state.pick || {}), total = ids.reduce((a, k) => a + P[k].e, 0);
     el.innerHTML = `<div class="inner helper"><button class="x" aria-label="${lang() === 'ar' ? 'اقفل' : 'Close'}">×</button><h2 class="d">${x.help}</h2>
-    <label class="budget">${x.budget}: <b>${money(state.budget)}</b><input type="range" min="20" max="600" step="10" value="${state.budget}"></label>
+    <label class="budget">${x.budget}: <b>${money(state.budget)}</b><input type="range" min="50" max="2000" step="50" value="${state.budget}"></label>
     <fieldset><legend>${x.like}</legend>${CATS.map(c => `<button type="button" data-c="${c.id}" aria-pressed="${state.cats.has(c.id)}">${c[lang()]}</button>`).join('')}</fieldset>
     <button class="cta l wide go">${state.pick ? x.again : x.suggest}</button>
     ${!state.pick ? '' : ids.length ? `<ul>${ids.map(k => `<li><span>${P[k][lang()][0]}</span><b>${money(P[k].e)}</b></li>`).join('')}<li class="tot"><span>${x.sum}</span><b>${money(total)}</b></li></ul><button class="cta l wide all">${x.addAll}</button>` : `<p>${x.none}</p>`}</div>`;

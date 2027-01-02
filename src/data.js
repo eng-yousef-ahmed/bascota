@@ -1,28 +1,28 @@
 // ===== غيّر هنا: رقم الواتساب والأسعار والمنتجات =====
-export const WHATSAPP = '';            // مثال: '9665XXXXXXXX' بالكود الدولي من غير + أو أصفار
-export const CUR = { ar: 'ر.س', en: 'SAR' };
+export const WHATSAPP = '';            // مثال: '201XXXXXXXXX' بالكود الدولي من غير + أو أصفار
+export const CUR = { ar: 'ج.م', en: 'EGP' };
 
 export const P = {
-  choc: { c: 'cookies', e: 8, ar: ['كوكيز شوكولاتة', 'قلب طري وحروف مقرمشة، بقطع شوكولاتة كبيرة.'], en: ['Choc chip cookie', 'Soft centre, crisp edge, chocolate chunks.'] },
-  butter: { c: 'cookies', e: 35, ar: ['بيتي فور نص كيلو', 'بسكوت زبدة سادة وشوكولاتة، دايب ومعاه الشاي.'], en: ['Petit four 500 g', 'Vanilla and chocolate butter biscuits.'] },
-  maamoul: { c: 'oriental', e: 50, ar: ['معمول بالتمر ١٢ قطعة', 'عجينة سمنة وحشو تمر وعليه سكر بودرة.'], en: ['Date maamoul, 12', 'Ghee pastry, date filling, icing sugar.'] },
-  maamoulg: { c: 'oriental', e: 50, ar: ['معمول محمّر ١٢ قطعة', 'منقوش ومحمّر من الفرن.'], en: ['Golden maamoul, 12', 'Stamped and baked golden.'] },
-  baklava: { c: 'oriental', e: 70, ar: ['بقلاوة نص كيلو', 'رقايق رفيعة وفستق وشربات.'], en: ['Baklava 500 g', 'Thin layers, pistachio and syrup.'] },
-  kunafa: { c: 'oriental', e: 60, ar: ['صينية كنافة', 'محمرة ومقرمشة، بحشو مطّاط وفستق.'], en: ['Kunafa tray', 'Golden and crisp, stretchy filling, pistachio.'] },
-  basbousa: { c: 'oriental', e: 45, ar: ['صينية بسبوسة', 'سميد وسمنة وشربات، ولوزاية فوقها.'], en: ['Basbousa tray', 'Semolina, ghee and syrup, topped with almond.'] },
-  croissant: { c: 'bakery', e: 10, ar: ['كرواسون زبدة', 'طبقات مورّقة ومقرمشة.'], en: ['Butter croissant', 'Flaky, crisp layers.'] },
-  danish: { c: 'bakery', e: 12, ar: ['دانش بالفواكه', 'عجينة مورّقة وكريمة وفواكه طازة.'], en: ['Fruit danish', 'Puff pastry, cream and fresh fruit.'] },
-  cinnamon: { c: 'bakery', e: 40, ar: ['سينابون ٤ قطع', 'قرفة ملفوفة وصوص أبيض.'], en: ['Cinnamon rolls, 4', 'Cinnamon swirls with white icing.'] },
-  fiteer: { c: 'bakery', e: 45, ar: ['فطير مشلتت', 'مورّق بالسمنة، ومعاه عسل.'], en: ['Fiteer meshaltet', 'Flaky ghee pastry, served with honey.'] },
-  donut: { c: 'bakery', e: 36, ar: ['دونات ٦ قطع', 'طرية ومغطية بجليز لامع.'], en: ['Glazed donuts, 6', 'Soft rings with a shiny glaze.'] },
-  waffle: { c: 'waffles', e: 35, ar: ['وافل بالفواكه', 'سخن ومقرمش، بفراولة وتوت وعسل.'], en: ['Fruit waffle', 'Warm and crisp, berries and syrup.'] },
-  pancake: { c: 'waffles', e: 30, ar: ['بان كيك', 'طبقات طرية بالعسل والزبدة.'], en: ['Pancake stack', 'Fluffy layers, syrup and butter.'] },
-  choccake: { c: 'cakes', e: 120, ar: ['تورتة شوكولاتة', 'كريمة شوكولاتة وجاناش سايح.'], en: ['Chocolate cake', 'Chocolate buttercream and ganache drip.'] },
-  pound: { c: 'cakes', e: 45, ar: ['كيك إنجليزي', 'كيكة زبدة طرية، تتقطع شرايح.'], en: ['Butter loaf cake', 'Soft butter cake, sliceable.'] },
-  swiss: { c: 'cakes', e: 55, ar: ['سويسرول', 'إسفنج خفيف ملفوف بالمربى.'], en: ['Swiss roll', 'Light sponge rolled with jam.'] },
-  cheesecake: { c: 'cakes', e: 22, ar: ['قطعة تشيز كيك', 'كريمية على قاعدة بسكوت.'], en: ['Cheesecake slice', 'Creamy, on a biscuit base.'] },
-  brownie: { c: 'cakes', e: 60, ar: ['علبة براونيز ٦', 'طرية من جوه ووشها مقرمش.'], en: ['Brownies, box of 6', 'Fudgy inside, crackly top.'] },
-  muffin: { c: 'cakes', e: 12, ar: ['مافن شوكولاتة', 'بالتوت الأزرق والنعناع.'], en: ['Chocolate muffin', 'With blueberries and mint.'] },
+  choc: { c: 'cookies', e: 25, ar: ['كوكيز شوكولاتة', 'قلب طري وحروف مقرمشة، بقطع شوكولاتة كبيرة.'], en: ['Choc chip cookie', 'Soft centre, crisp edge, chocolate chunks.'] },
+  butter: { c: 'cookies', e: 150, ar: ['بيتي فور نص كيلو', 'بسكوت زبدة سادة وشوكولاتة، دايب ومعاه الشاي.'], en: ['Petit four 500 g', 'Vanilla and chocolate butter biscuits.'] },
+  maamoul: { c: 'oriental', e: 180, ar: ['معمول بالتمر ١٢ قطعة', 'عجينة سمنة وحشو تمر وعليه سكر بودرة.'], en: ['Date maamoul, 12', 'Ghee pastry, date filling, icing sugar.'] },
+  maamoulg: { c: 'oriental', e: 180, ar: ['معمول محمّر ١٢ قطعة', 'منقوش ومحمّر من الفرن.'], en: ['Golden maamoul, 12', 'Stamped and baked golden.'] },
+  baklava: { c: 'oriental', e: 220, ar: ['بقلاوة نص كيلو', 'رقايق رفيعة وفستق وشربات.'], en: ['Baklava 500 g', 'Thin layers, pistachio and syrup.'] },
+  kunafa: { c: 'oriental', e: 220, ar: ['صينية كنافة', 'محمرة ومقرمشة، بحشو مطّاط وفستق.'], en: ['Kunafa tray', 'Golden and crisp, stretchy filling, pistachio.'] },
+  basbousa: { c: 'oriental', e: 160, ar: ['صينية بسبوسة', 'سميد وسمنة وشربات، ولوزاية فوقها.'], en: ['Basbousa tray', 'Semolina, ghee and syrup, topped with almond.'] },
+  croissant: { c: 'bakery', e: 35, ar: ['كرواسون زبدة', 'طبقات مورّقة ومقرمشة.'], en: ['Butter croissant', 'Flaky, crisp layers.'] },
+  danish: { c: 'bakery', e: 45, ar: ['دانش بالفواكه', 'عجينة مورّقة وكريمة وفواكه طازة.'], en: ['Fruit danish', 'Puff pastry, cream and fresh fruit.'] },
+  cinnamon: { c: 'bakery', e: 160, ar: ['سينابون ٤ قطع', 'قرفة ملفوفة وصوص أبيض.'], en: ['Cinnamon rolls, 4', 'Cinnamon swirls with white icing.'] },
+  fiteer: { c: 'bakery', e: 150, ar: ['فطير مشلتت', 'مورّق بالسمنة، ومعاه عسل.'], en: ['Fiteer meshaltet', 'Flaky ghee pastry, served with honey.'] },
+  donut: { c: 'bakery', e: 150, ar: ['دونات ٦ قطع', 'طرية ومغطية بجليز لامع.'], en: ['Glazed donuts, 6', 'Soft rings with a shiny glaze.'] },
+  waffle: { c: 'waffles', e: 110, ar: ['وافل بالفواكه', 'سخن ومقرمش، بفراولة وتوت وعسل.'], en: ['Fruit waffle', 'Warm and crisp, berries and syrup.'] },
+  pancake: { c: 'waffles', e: 90, ar: ['بان كيك', 'طبقات طرية بالعسل والزبدة.'], en: ['Pancake stack', 'Fluffy layers, syrup and butter.'] },
+  choccake: { c: 'cakes', e: 450, ar: ['تورتة شوكولاتة', 'كريمة شوكولاتة وجاناش سايح.'], en: ['Chocolate cake', 'Chocolate buttercream and ganache drip.'] },
+  pound: { c: 'cakes', e: 150, ar: ['كيك إنجليزي', 'كيكة زبدة طرية، تتقطع شرايح.'], en: ['Butter loaf cake', 'Soft butter cake, sliceable.'] },
+  swiss: { c: 'cakes', e: 160, ar: ['سويسرول', 'إسفنج خفيف ملفوف بالمربى.'], en: ['Swiss roll', 'Light sponge rolled with jam.'] },
+  cheesecake: { c: 'cakes', e: 75, ar: ['قطعة تشيز كيك', 'كريمية على قاعدة بسكوت.'], en: ['Cheesecake slice', 'Creamy, on a biscuit base.'] },
+  brownie: { c: 'cakes', e: 180, ar: ['علبة براونيز ٦', 'طرية من جوه ووشها مقرمش.'], en: ['Brownies, box of 6', 'Fudgy inside, crackly top.'] },
+  muffin: { c: 'cakes', e: 40, ar: ['مافن شوكولاتة', 'بالتوت الأزرق والنعناع.'], en: ['Chocolate muffin', 'With blueberries and mint.'] },
 };
 
 export const CATS = [
@@ -62,7 +62,7 @@ export const T = {
 
 // ===== معلومات المحل: املأ اللي عندك، والفاضي بيظهر "بنأكدها معاك على واتساب" =====
 export const BIZ = {
-  areas: { ar: '', en: '' },      // مناطق التوصيل، مثال: 'شمال الرياض'
+  areas: { ar: '', en: '' },      // مناطق التوصيل، مثال: 'مدينة نصر ومصر الجديدة'
   fee: { ar: '', en: '' },        // رسوم التوصيل
   hours: { ar: '', en: '' },      // مواعيد استقبال الطلبات
   notice: { ar: '', en: '' },     // الطلب قبلها بقد إيه
