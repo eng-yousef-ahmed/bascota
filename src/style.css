@@ -226,3 +226,26 @@ button{background:none;border:0;padding:0;cursor:pointer}
 .svc details p{padding:0 0 12px}
 @media (max-width:560px){.sform,.steps{grid-template-columns:1fr}}
 @media (max-width:820px){.tools .menubtn{padding:0 10px;font-size:12.5px}}
+
+/* ميزات العميل */
+.finder{display:flex;gap:8px;max-width:720px;margin:0 auto 12px}
+.finder input{flex:1;min-width:0;min-height:44px;border:1.5px solid var(--line);border-radius:99px;background:#fff;padding:0 18px;font-size:16px}
+.acts{display:flex;gap:6px;align-items:center}
+.ico{width:36px;height:36px;border-radius:50%;border:1.5px solid var(--line);color:rgba(74,30,12,.45);font-size:16px;flex:none}
+.ico[aria-pressed=true]{color:var(--berry);border-color:var(--berry)}
+.item .row{flex-wrap:wrap;gap:8px}
+.empty{grid-column:1/-1;text-align:center;padding:30px 0}
+.helper{background:var(--cream);border-radius:18px;padding:22px;display:grid;gap:14px;width:min(420px,100%);max-height:100%;overflow-y:auto}
+.helper h2{color:var(--cocoa);font-size:24px}
+.helper .budget{display:grid;gap:8px;font-weight:700}
+.helper input[type=range]{width:100%;accent-color:var(--cocoa);min-height:32px}
+.helper fieldset{border:0;display:flex;flex-wrap:wrap;gap:8px}
+.helper legend{font-weight:700;margin-bottom:8px}
+.helper fieldset button{border:1.5px solid var(--cocoa);border-radius:99px;min-height:36px;padding:0 14px;font-size:13.5px}
+.helper fieldset button[aria-pressed=true]{background:var(--cocoa);color:var(--cream)}
+.helper ul{list-style:none}.helper li{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding:8px 0}
+.helper li.tot{border-top:2px solid var(--cocoa);font-weight:800}
+#f label.check{display:flex;align-items:center;gap:8px;min-height:34px}
+#f label.check input{width:18px;height:18px;min-height:0;accent-color:var(--cocoa)}
+#f label[hidden]{display:none}
+@media (max-width:600px){.item .row{flex-direction:column;align-items:stretch;gap:6px}.item .acts{flex-wrap:wrap;justify-content:flex-end}.item .acts .cta{flex:1 1 100%;order:3;white-space:nowrap;padding-inline:6px}.item .ico{width:34px;height:34px}}
