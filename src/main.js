@@ -3,6 +3,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildScene, logo } from './scene.js';
 import { P, NODES, FX, NODE_FX, T, CUR, WHATSAPP, CATS, ROOM_CATS } from './data.js';
 import { PHOTO } from './photos.js';
+import makePost from './post.js';
 
 const $ = s => document.querySelector(s), clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, mix = (a, b, t) => a + (b - a) * t, smooth = t => t * t * (3 - 2 * t);
 const reduce = matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -12,7 +13,7 @@ const t = () => T[lang];
 
 /* ---------- 3D ---------- */
 const cv = $('#cv');
-let renderer, scene, camera, S, sun, hemi, dirty = true;
+let renderer, scene, camera, S, sun, hemi, post = null, dirty = true;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 // [position, yaw, pitch, vertical fov]
 const look3 = (p, q) => { const d = q.clone().sub(p); return [p, Math.atan2(-d.x, -d.z), Math.atan2(d.y, Math.hypot(d.x, d.z))]; };
@@ -43,7 +44,7 @@ const settled = () => !tw && Math.abs(vel) < .01 && Math.abs(pos - near()) < .00
 
 function size() {
   W = innerWidth; H = innerHeight; if (!renderer) return;
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, Math.min(W, H) < 700 ? 1.75 : 2)); renderer.setSize(W, H, false); S?.placeRider(W / H < .85); dirty = true;
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, Math.min(W, H) < 700 ? 1.75 : 2)); renderer.setSize(W, H, false); post?.size(W, H, Math.min(renderer.getPixelRatio(), 1.5)); S?.placeRider(W / H < .85); dirty = true;
 }
 function placeCamera() {
   const c = camAt(pos), asp = W / H, over = clamp(2 - pos);
@@ -139,7 +140,7 @@ function pinsText() {
     p.el.innerHTML = `<button class="dot" aria-label="${name}" aria-expanded="false"></button><div class="card pop"><img src="${PHOTO[p.id]}" alt=""><h3 class="d">${name}</h3><p>${desc}</p><div class="row"><b>${money(P[p.id].e)}</b><button class="cta l" ${on.shelf ? '' : 'disabled'}>${on.shelf ? t().add : t().soon}</button></div></div>`;
     p.el.firstChild.onclick = () => { const o = p.el.classList.contains('open'); closePins(); if (!o) { p.el.classList.add('open'); p.el.firstChild.setAttribute('aria-expanded', 'true'); } dirty = true; };
     const c = p.el.querySelector('.cta');
-    c.onclick = () => { cart[p.id] = (cart[p.id] || 0) + 1; cartUI(); const k = $('#cnt'); k.classList.remove('hit'); void k.offsetWidth; k.classList.add('hit'); c.textContent = t().added; setTimeout(() => c.textContent = on.shelf ? t().add : t().soon, 900); };
+    c.onclick = () => { cart[p.id] = Math.min(99, (cart[p.id] || 0) + 1); cartUI(); const k = $('#cnt'); k.classList.remove('hit'); void k.offsetWidth; k.classList.add('hit'); c.textContent = t().added; setTimeout(() => c.textContent = on.shelf ? t().add : t().soon, 900); };
   }
 }
 /* ---------- menu, room photos, product sheet ---------- */
@@ -147,7 +148,7 @@ const menu = $('#menu'), grid = $('#grid'), tabs = $('#tabs'), rail = $('#rail')
 let cat = 'all', opener = null, railFor = '';
 const addLabel = () => on.shelf ? t().add : t().soon;
 function addTo(id, btn) {
-  cart[id] = (cart[id] || 0) + 1; cartUI(); const k = $('#cnt'); k.classList.remove('hit'); void k.offsetWidth; k.classList.add('hit');
+  cart[id] = Math.min(99, (cart[id] || 0) + 1); cartUI(); const k = $('#cnt'); k.classList.remove('hit'); void k.offsetWidth; k.classList.add('hit');
   btn.textContent = t().added; setTimeout(() => btn.textContent = addLabel(), 900);
 }
 const card = id => { const [name, desc] = P[id][lang]; return `<article class="item"><button class="pic" data-see="${id}" aria-label="${name}"><img src="${PHOTO[id]}" alt="${name}" loading="lazy" decoding="async"></button><div class="txt"><h3>${name}</h3><p>${desc}</p><div class="row"><b>${money(P[id].e)}</b><button class="cta l" data-add="${id}" ${on.shelf ? '' : 'disabled'}>${addLabel()}</button></div></div></article>`; };
@@ -230,7 +231,7 @@ function ui() {
 
 /* ---------- order ---------- */
 const box = $('#box'), bb = $('#boxbtn');
-const cart = {}; for (const [k, q] of Object.entries(store.get('cart', {}))) if (P[k] && q > 0) cart[k] = q | 0;
+const cart = {}; for (const [k, q] of Object.entries(store.get('cart', {}))) if (Object.hasOwn(P, k) && q > 0) cart[k] = Math.min(99, q | 0);
 const form = { name: '', phone: '', how: 'pick', addr: '', date: '', notes: '' };
 const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const ids = () => Object.keys(cart).filter(k => cart[k] > 0);
@@ -248,9 +249,9 @@ function cartUI() {
     const d = new Date(Date.now() + 864e5), min = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     const inp = (id, label, type = 'text', extra = '') => `<label for="f-${id}">${label}<input id="f-${id}" type="${type}" value="${esc(form[id])}" ${extra}></label>`;
     box.innerHTML = `${x}<h2 class="d">${s.cart}</h2><ul>${K.map(k => `<li><span>${P[k][lang][0]}</span><span class="qty"><button data-k="${k}" data-d="-1" aria-label="${s.less}">−</button>${num(cart[k])}<button data-k="${k}" data-d="1" aria-label="${s.more}">+</button></span><span>${money(cart[k] * P[k].e)}</span></li>`).join('')}</ul><div class="tot"><span>${s.total}</span><span>${money(total())}</span></div><small>${s.sample}</small>
-    <form id="f" novalidate>${inp('name', s.name, 'text', 'autocomplete="name"')}${inp('phone', s.phone, 'tel', 'autocomplete="tel" dir="ltr"')}
+    <form id="f" novalidate>${inp('name', s.name, 'text', 'autocomplete="name" maxlength="60"')}${inp('phone', s.phone, 'tel', 'autocomplete="tel" dir="ltr" maxlength="20"')}
     <label for="f-how">${s.how}<select id="f-how"><option value="pick">${s.pick}</option><option value="deliver" ${form.how === 'deliver' ? 'selected' : ''}>${s.deliver}</option></select></label>
-    ${inp('addr', s.addr)}${inp('date', s.date, 'date', `min="${min}"`)}${inp('notes', s.notes)}
+    ${inp('addr', s.addr, 'text', 'maxlength="200"')}${inp('date', s.date, 'date', `min="${min}"`)}${inp('notes', s.notes, 'text', 'maxlength="300"')}
     <a class="cta l wide" id="send" target="_blank" rel="noopener">${s.send}</a><button type="button" class="ghost l wide" id="copy">${s.copy}</button><p id="msg" role="status">${WHATSAPP ? '' : s.nonum}</p><textarea id="raw" readonly rows="7" hidden></textarea></form>`;
     const send = $('#send'), msg = $('#msg'), ok = () => form.name.trim() && form.phone.trim();
     const sync = () => { $('#f-addr').parentElement.hidden = form.how !== 'deliver'; send.href = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(orderText())}`; };
@@ -259,7 +260,7 @@ function cartUI() {
     send.onclick = e => { if (!ok()) { e.preventDefault(); msg.textContent = s.need; } };
     $('#copy').onclick = async () => { if (!ok()) { msg.textContent = s.need; return; } try { await navigator.clipboard.writeText(orderText()); msg.textContent = s.copied; } catch { const r = $('#raw'); r.hidden = false; r.value = orderText(); r.select(); msg.textContent = s.failed; } };
     sync();
-    box.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { cart[b.dataset.k] += +b.dataset.d; cartUI(); });
+    box.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { cart[b.dataset.k] = Math.min(99, cart[b.dataset.k] + +b.dataset.d); cartUI(); });
   }
   $('#x').onclick = () => openBox(false);
 }
@@ -310,15 +311,18 @@ async function start() {
   sun = new THREE.DirectionalLight(0xffedd0, 2); sun.position.set(-7, 16, 10); sun.castShadow = true;
   const sc = sun.shadow.camera; sc.left = sc.bottom = -15; sc.right = sc.top = 15; sun.shadow.mapSize.setScalar(Math.min(innerWidth, innerHeight) < 700 ? 2048 : 4096); sun.shadow.bias = -.0005; sun.shadow.normalBias = .03; sun.shadow.radius = 4; scene.add(sun);
   const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), .04).texture; pm.dispose();
-  S = buildScene(scene); size(); applyFx();
+  S = buildScene(scene);
+  // المؤثرات التقيلة للكمبيوتر بس؛ وبتتقفل لوحدها لو الجهاز بطيء
+  if (matchMedia('(pointer:fine)').matches && Math.min(innerWidth, innerHeight) >= 600) { try { post = makePost(renderer, scene, camera); } catch {} }
+  size(); applyFx();
   let t0 = performance.now();
   let lastLive = 0, slow = 0, seen = 0, alive = !reduce;
   const frame = now => { const raw = (now - t0) / 1000, dt = clamp(raw, 0, .1); t0 = now; step(dt); ui();
     if (!menu.hidden) { requestAnimationFrame(frame); return; }
-    if (alive && raw < .5 && ++seen > 20) { slow = mix(slow || raw, raw, .05); if (seen > 90 && slow > .06) { if (renderer.getPixelRatio() > 1) { renderer.setPixelRatio(1); renderer.setSize(W, H, false); seen = 20; slow = 0; dirty = true; } else alive = false; } }
-    if (alive && now - lastLive > 32) { lastLive = now; S.animate(now / 1000, val.shelf); dirty = true; } if (dirty) { dirty = false; placeCamera(); S.face(camera, val.light); renderer.render(scene, camera); placePins(); placeMap(); } requestAnimationFrame(frame); };
+    if (alive && raw < .5 && ++seen > 20) { slow = mix(slow || raw, raw, .05); if (post && seen > 60 && slow > .04) { post.dispose(); post = null; seen = 20; slow = 0; dirty = true; } else if (seen > 90 && slow > .06) { if (renderer.getPixelRatio() > 1) { renderer.setPixelRatio(1); renderer.setSize(W, H, false); seen = 20; slow = 0; dirty = true; } else alive = false; } }
+    if (alive && now - lastLive > 32) { lastLive = now; S.animate(now / 1000, val.shelf); dirty = true; } if (dirty) { dirty = false; placeCamera(); S.face(camera, val.light); if (post) post.render(val.light); else renderer.render(scene, camera); placePins(); placeMap(); } requestAnimationFrame(frame); };
   requestAnimationFrame(frame);
   requestAnimationFrame(() => requestAnimationFrame(() => $('#veil').classList.add('go')));
-  window.__tour = { openMenu, go, set, setLang, get pos() { return pos; }, get calls() { return renderer.info.render.calls; }, jump(n) { pos = n; tw = null; applyFx(); dirty = true; }, openBox, add(k) { cart[k] = (cart[k] || 0) + 1; cartUI(); } };
+  window.__tour = { openMenu, go, set, setLang, get pos() { return pos; }, get calls() { return renderer.info.render.calls; }, get post() { return !!post; }, jump(n) { pos = n; tw = null; applyFx(); dirty = true; }, openBox, add(k) { cart[k] = (cart[k] || 0) + 1; cartUI(); } };
 }
 start();

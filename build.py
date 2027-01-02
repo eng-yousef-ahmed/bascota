@@ -1,4 +1,4 @@
-import base64,re,subprocess,os
+import base64,re,subprocess,os,hashlib
 os.makedirs('dist',exist_ok=True)
 subprocess.run('npx esbuild src/main.js --bundle --minify --format=iife --charset=utf8 --loader:.webp=dataurl --outfile=dist/app.js --log-level=warning',shell=True,check=True)
 f=open('fonts.css').read()
@@ -11,4 +11,15 @@ head='<meta charset="utf-8">\n<title>بسكوتة Bascota</title>\n<meta name="c
 page=head+f'<style>{f}\n{css}</style>\n{body}\n<script>{js}</script>\n'
 open('dist/page.html','w').write(page)
 open('index.html','w').write('<!doctype html>\n<html lang="ar" dir="rtl">\n<head>\n<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n'+head+f'<style>{f}\n{css}</style>\n</head>\n<body>\n{body}\n<script>{js}</script>\n</body>\n</html>\n')
+# ترويسات الأمان: السكربت الوحيد المسموح هو اللي في الصفحة (ببصمته)
+h=base64.b64encode(hashlib.sha256(js.encode()).digest()).decode()
+open('_headers','w').write(f'''/*
+  Content-Security-Policy: default-src 'none'; script-src 'sha256-{h}'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src data: blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  Strict-Transport-Security: max-age=31536000
+  Cross-Origin-Opener-Policy: same-origin-allow-popups
+''')
 print(len(page))

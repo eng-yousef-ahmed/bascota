@@ -43,10 +43,10 @@ export default function makePeople({ group, mesh, M, canvasTex, drawMark }) {
     g.add(bones[0]); g.updateMatrixWorld(true);
     const skeleton = new THREE.Skeleton(bones);
     const look = { shirt: cloth(o.shirt ?? CREAM), pants: cloth(0x262326), shoes: cloth(0x17110d, .5), apron: cloth(COCOA), skin: M(new THREE.Color(D.skin).getHex(), { roughness: .62, plain: true }), hair: cloth(HAIR[name], .75), hijab: cloth(0x4a2a1c, .85), hat: cloth(o.hatColor ?? WHITE) };
-    D.groups.forEach((d, i) => { const m = new THREE.SkinnedMesh(geo(name, i), d.m === 'face' ? faceMat(name) : look[d.m]); m.castShadow = true; m.frustumCulled = false; m.userData.keep = true; g.add(m); m.bind(skeleton); });
+    D.groups.forEach((d, i) => { const m = new THREE.SkinnedMesh(geo(name, i), d.m === 'face' ? faceMat(name) : look[d.m]); m.frustumCulled = false; m.userData.keep = true; g.add(m); m.bind(skeleton); });
 
     // حاجات بتتركب على عضمة: مكانها بإحداثيات الجسم
-    const on = (bone, obj, x, y, z) => { obj.position.set(x, y, z).sub(rest[bone]); obj.userData.keep = true; obj.castShadow = true; bones[bone].add(obj); return obj; };
+    const on = (bone, obj, x, y, z) => { obj.position.set(x, y, z).sub(rest[bone]); obj.userData.keep = true; bones[bone].add(obj); return obj; };
     const part = (bone, ge, mat, x, y, z) => on(bone, new THREE.Mesh(ge, mat), x, y, z);
     const H = D.head, cy = H.eye + .052, dome = (mat, grow, high, y = cy) => { const m = part(HEAD, new THREE.SphereGeometry(1, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), mat, 0, y, H.cz - .012); m.scale.set(H.rx * grow, high, H.rz * grow); return m; };
     const top = H.top - cy;
@@ -114,8 +114,14 @@ export default function makePeople({ group, mesh, M, canvasTex, drawMark }) {
   };
 
   // route: محطات [x, z, ثواني, شغلة, اتجاهه وهو واقف]
+  let soft;
+  function blob(g, w, d, y = .012) {
+    soft ??= new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, map: canvasTex(128, 128, x => { const r = x.createRadialGradient(64, 64, 4, 64, 64, 64); r.addColorStop(0, 'rgba(40,16,4,.55)'); r.addColorStop(.55, 'rgba(40,16,4,.28)'); r.addColorStop(1, 'rgba(40,16,4,0)'); x.fillStyle = r; x.fillRect(0, 0, 128, 128); }) });
+    const m = mesh(g, new THREE.PlaneGeometry(w, d), soft, 0, y, 0); m.rotation.x = -Math.PI / 2; m.userData.keep = true; return m;
+  }
   function person(parent, name, route, o = {}) {
     const g = group(parent, route[0][0], 0, route[0][1]); g.userData.live = true;
+    blob(g, .75, .62);
     const B = body(g, name, o), R = B.rest, held = o.prop && prop(g, o.prop);
     const ph = route[0][0] * 1.7 + route[0][1], legs = []; let total = 0, look = 0;
     route.forEach((a, i) => { const b = route[(i + 1) % route.length], dist = Math.hypot(b[0] - a[0], b[1] - a[1]), walk = dist / .6;
@@ -175,7 +181,7 @@ export default function makePeople({ group, mesh, M, canvasTex, drawMark }) {
   function rider(parent, x, z, ry) {
     const g = group(parent, x, 0, z, ry); g.userData.live = true;
     const red = M(0xc4321f, { roughness: .2, metalness: .35, envMapIntensity: 1.4, plain: true }), dark = M(0x17120f, { roughness: .75, plain: true }), chrome = M(0xd8dade, { roughness: .15, metalness: .95, plain: true });
-    const bike = group(g); bike.userData.live = true;
+    const bike = group(g); bike.userData.live = true; blob(bike, 2.1, .85);
     const rod = (a, b, r, m, p = bike) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A); const o = mesh(p, new THREE.CylinderGeometry(r, r, d.length(), 12), m, 0, 0, 0); o.position.copy(A).add(B).multiplyScalar(.5); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); return o; };
     for (const wx of [-.62, .68]) {
       mesh(bike, new THREE.TorusGeometry(.25, .075, 16, 40), dark, wx, .325, 0);
