@@ -10,7 +10,9 @@ css=open('src/style.css').read(); body=open('src/body.html').read(); js=open('di
 head='<meta charset="utf-8">\n<title>بسكوتة Bascota</title>\n<meta name="claude:search" content="Bascota home bakery website with an interactive 3D tour of cookies, waffles, desserts and cakes. Visitors walk the rooms, switch lights and send an order on WhatsApp. Arabic and English.">\n'
 page=head+f'<style>{f}\n{css}</style>\n{body}\n<script>{js}</script>\n'
 open('dist/page.html','w').write(page)
-open('index.html','w').write('<!doctype html>\n<html lang="ar" dir="rtl">\n<head>\n<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n'+head+f'<style>{f}\n{css}</style>\n</head>\n<body>\n{body}\n<script>{js}</script>\n</body>\n</html>\n')
+desc='مخبوزات وحلويات بيت: كوكيز وحلويات شرقية وكيك وتورت على ذوقك، والطلب على واتساب.'
+og=f'<meta name="description" content="{desc}">\n<meta property="og:type" content="website">\n<meta property="og:title" content="بسكوتة Bascota">\n<meta property="og:description" content="{desc}">\n<meta property="og:url" content="https://bascota.netlify.app/">\n<meta property="og:image" content="https://bascota.netlify.app/share.jpg">\n<meta name="twitter:card" content="summary_large_image">\n'
+open('index.html','w').write('<!doctype html>\n<html lang="ar" dir="rtl">\n<head>\n'+og+'<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n'+head+f'<style>{f}\n{css}</style>\n</head>\n<body>\n{body}\n<script>{js}</script>\n</body>\n</html>\n')
 # ترويسات الأمان: السكربت الوحيد المسموح هو اللي في الصفحة (ببصمته)
 h=base64.b64encode(hashlib.sha256(js.encode()).digest()).decode()
 open('_headers','w').write(f'''/*

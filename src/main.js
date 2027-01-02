@@ -4,6 +4,7 @@ import { buildScene, logo } from './scene.js';
 import { P, NODES, FX, NODE_FX, T, CUR, WHATSAPP, CATS, ROOM_CATS } from './data.js';
 import { PHOTO } from './photos.js';
 import makePost from './post.js';
+import makeServices, { serviceTitle } from './services.js';
 
 const $ = s => document.querySelector(s), clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, mix = (a, b, t) => a + (b - a) * t, smooth = t => t * t * (3 - 2 * t);
 const reduce = matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -146,6 +147,15 @@ function pinsText() {
 /* ---------- menu, room photos, product sheet ---------- */
 const menu = $('#menu'), grid = $('#grid'), tabs = $('#tabs'), rail = $('#rail'), sheet = $('#sheet');
 let cat = 'all', opener = null, railFor = '';
+const svc = $('#svc'), services = makeServices(svc);
+function openServices(o) {
+  if (o) { opener = document.activeElement; closePins(); openBox(false); services.draw(lang); svc.hidden = false; svc.scrollTop = 0; $('#svcx').focus(); }
+  else { svc.hidden = true; opener?.focus?.(); dirty = true; }
+  document.body.classList.toggle('inmenu', o);
+}
+$('#svcbtn').onclick = () => openServices(true);
+$('#svcx').onclick = () => openServices(false);
+const overlay = () => !menu.hidden || !svc.hidden;
 const addLabel = () => on.shelf ? t().add : t().soon;
 function addTo(id, btn) {
   cart[id] = Math.min(99, (cart[id] || 0) + 1); cartUI(); const k = $('#cnt'); k.classList.remove('hit'); void k.offsetWidth; k.classList.add('hit');
@@ -234,17 +244,20 @@ const box = $('#box'), bb = $('#boxbtn');
 const cart = {}; for (const [k, q] of Object.entries(store.get('cart', {}))) if (Object.hasOwn(P, k) && q > 0) cart[k] = Math.min(99, q | 0);
 const form = { name: '', phone: '', how: 'pick', addr: '', date: '', notes: '' };
 const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const orderNo = 'BS-' + Date.now().toString(36).slice(-5).toUpperCase();
+const remember = () => store.set('last', cart);
+const lastOrder = () => Object.entries(store.get('last', {}) || {}).filter(([k, q]) => Object.hasOwn(P, k) && q > 0);
 const ids = () => Object.keys(cart).filter(k => cart[k] > 0);
 const total = () => ids().reduce((a, k) => a + cart[k] * P[k].e, 0);
 function orderText() {
   const s = t();
-  return [s.hello, '', ...ids().map(k => `• ${P[k][lang][0]} × ${num(cart[k])} = ${money(cart[k] * P[k].e)}`), `${s.total}: ${money(total())}`, '', `${s.name}: ${form.name}`, `${s.phone}: ${form.phone}`, `${s.how}: ${form.how === 'pick' ? s.pick : s.deliver}`, ...(form.how === 'deliver' && form.addr ? [`${s.addr}: ${form.addr}`] : []), ...(form.date ? [`${s.date}: ${form.date}`] : []), ...(form.notes ? [`${s.notes}: ${form.notes}`] : [])].join('\n');
+  return [s.hello, `${s.orderNo}: ${orderNo}`, '', ...ids().map(k => `• ${P[k][lang][0]} × ${num(cart[k])} = ${money(cart[k] * P[k].e)}`), `${s.total}: ${money(total())}`, '', `${s.name}: ${form.name}`, `${s.phone}: ${form.phone}`, `${s.how}: ${form.how === 'pick' ? s.pick : s.deliver}`, ...(form.how === 'deliver' && form.addr ? [`${s.addr}: ${form.addr}`] : []), ...(form.date ? [`${s.date}: ${form.date}`] : []), ...(form.notes ? [`${s.notes}: ${form.notes}`] : [])].join('\n');
 }
 function cartUI() {
   store.set('cart', cart);
   const s = t(), K = ids(), q = K.reduce((a, k) => a + cart[k], 0); $('#cnt').textContent = num(q); $('#menubox b').textContent = num(q); $('#menubox span').textContent = s.cart;
   const x = `<button class="x" id="x" aria-label="${s.close}">×</button>`;
-  if (!K.length) { box.innerHTML = `${x}<h2 class="d">${s.empty}</h2><p>${s.emptyP}</p><button class="cta l wide" id="toc">${s.go}</button>`; $('#toc').onclick = () => go(3); }
+  if (!K.length) { box.innerHTML = `${x}<h2 class="d">${s.empty}</h2><p>${s.emptyP}</p><button class="cta l wide" id="toc">${s.go}</button>${lastOrder().length ? `<button class="ghost l wide" id="again">${s.again}</button>` : ''}`; $('#toc').onclick = () => go(3); const a = $('#again'); if (a) a.onclick = () => { for (const [k, q] of lastOrder()) cart[k] = Math.min(99, q | 0); cartUI(); }; }
   else {
     const d = new Date(Date.now() + 864e5), min = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     const inp = (id, label, type = 'text', extra = '') => `<label for="f-${id}">${label}<input id="f-${id}" type="${type}" value="${esc(form[id])}" ${extra}></label>`;
@@ -257,8 +270,8 @@ function cartUI() {
     const sync = () => { $('#f-addr').parentElement.hidden = form.how !== 'deliver'; send.href = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(orderText())}`; };
     $('#f').oninput = e => { form[e.target.id.slice(2)] = e.target.value; sync(); msg.textContent = WHATSAPP ? '' : s.nonum; };
     $('#f').onsubmit = e => e.preventDefault();
-    send.onclick = e => { if (!ok()) { e.preventDefault(); msg.textContent = s.need; } };
-    $('#copy').onclick = async () => { if (!ok()) { msg.textContent = s.need; return; } try { await navigator.clipboard.writeText(orderText()); msg.textContent = s.copied; } catch { const r = $('#raw'); r.hidden = false; r.value = orderText(); r.select(); msg.textContent = s.failed; } };
+    send.onclick = e => { if (!ok()) { e.preventDefault(); msg.textContent = s.need; } else remember(); };
+    $('#copy').onclick = async () => { if (!ok()) { msg.textContent = s.need; return; } try { await navigator.clipboard.writeText(orderText()); remember(); msg.textContent = s.copied; } catch { const r = $('#raw'); r.hidden = false; r.value = orderText(); r.select(); msg.textContent = s.failed; } };
     sync();
     box.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { cart[b.dataset.k] = Math.min(99, cart[b.dataset.k] + +b.dataset.d); cartUI(); });
   }
@@ -275,7 +288,7 @@ function setLang(l) {
   NODES.forEach(n => n.chip && (n.chip.textContent = n[l][0]));
   FX.forEach(f => { f.el.innerHTML = `<span>${f[l]}</span><i></i>`; f.el.setAttribute('aria-checked', on[f.id]); });
   $('#word').textContent = s.brand; $('#boxt').textContent = s.cart; $('#lang').textContent = l === 'ar' ? 'EN' : 'ع';
-  headNow = -1; hintNow = undefined; railFor = ''; $('#menubtn').textContent = s.menu; $('#headmenu').textContent = s.see; openSheet(null); pinsText(); drawMap(); drawMenu(); cartUI(); dirty = true;
+  headNow = -1; hintNow = undefined; railFor = ''; $('#menubtn').textContent = s.menu; $('#svcbtn').textContent = serviceTitle(l); if (!svc.hidden) services.draw(l); $('#headmenu').textContent = s.see; openSheet(null); pinsText(); drawMap(); drawMenu(); cartUI(); dirty = true;
 }
 $('#lang').onclick = () => setLang(lang === 'ar' ? 'en' : 'ar');
 
@@ -288,8 +301,8 @@ const end = () => { if (drag && drag.m < 6) closePins(); drag = null; cv.classLi
 cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
 cv.addEventListener('wheel', e => { e.preventDefault(); if (pos < 1 || (tw && tw.to < 1)) return; tw = null; closePins(); vel = clamp(vel + e.deltaY * .0022, -.8, .8); wheelT = .14; hinted++; }, { passive: false });
 addEventListener('keydown', e => {
-  if (e.code === 'Escape') { if (!sheet.hidden) openSheet(null); else if (box.classList.contains('open')) openBox(false); else if (!menu.hidden) openMenu(false); else if ($('.pin.open')) closePins(); else go(1); return; }
-  if (!menu.hidden || !sheet.hidden || e.metaKey || e.ctrlKey || e.altKey || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+  if (e.code === 'Escape') { if (!sheet.hidden) openSheet(null); else if (box.classList.contains('open')) openBox(false); else if (!menu.hidden) openMenu(false); else if (!svc.hidden) openServices(false); else if ($('.pin.open')) closePins(); else go(1); return; }
+  if (overlay() || !sheet.hidden || e.metaKey || e.ctrlKey || e.altKey || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
   if (/^(Key[WASD]|Arrow)/.test(e.code)) { e.preventDefault(); if (!keys[e.code]) { keys[e.code] = 1; tw = null; closePins(); hinted++; } }
 });
 addEventListener('keyup', e => keys[e.code] = 0); addEventListener('blur', () => { for (const k in keys) keys[k] = 0; });
@@ -318,7 +331,7 @@ async function start() {
   let t0 = performance.now();
   let lastLive = 0, slow = 0, seen = 0, alive = !reduce;
   const frame = now => { const raw = (now - t0) / 1000, dt = clamp(raw, 0, .1); t0 = now; step(dt); ui();
-    if (!menu.hidden) { requestAnimationFrame(frame); return; }
+    if (overlay()) { requestAnimationFrame(frame); return; }
     if (alive && raw < .5 && ++seen > 20) { slow = mix(slow || raw, raw, .05); if (post && seen > 60 && slow > .04) { post.dispose(); post = null; seen = 20; slow = 0; dirty = true; } else if (seen > 90 && slow > .06) { if (renderer.getPixelRatio() > 1) { renderer.setPixelRatio(1); renderer.setSize(W, H, false); seen = 20; slow = 0; dirty = true; } else alive = false; } }
     if (alive && now - lastLive > 32) { lastLive = now; S.animate(now / 1000, val.shelf); dirty = true; } if (dirty) { dirty = false; placeCamera(); S.face(camera, val.light); if (post) post.render(val.light); else renderer.render(scene, camera); placePins(); placeMap(); } requestAnimationFrame(frame); };
   requestAnimationFrame(frame);
