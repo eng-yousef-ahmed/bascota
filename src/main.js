@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildScene, logo } from './scene.js';
-import { P, NODES, FX, NODE_FX, T, CUR, WHATSAPP, CATS, ROOM_CATS } from './data.js';
+import { P, NODES, FX, NODE_FX, T, CUR, WHATSAPP, CATS, ROOM_CATS, SHOP } from './data.js';
+import { BRAND } from './brand.js';
 import { PHOTO } from './photos.js';
 import makePost from './post.js';
 import makeServices, { serviceTitle } from './services.js';
@@ -132,7 +133,7 @@ const PINS = [
   [{ pay: true, at: V(5.05, 1.6, 4.75) }, to(3, 6.9, 1.5, 2.6)],
 ];
 const pinsEl = $('#pins'); const all = [];
-PINS.forEach((list, n) => list.forEach(p => {
+PINS.forEach((list, n) => list.filter(p => !p.id || P[p.id]).forEach(p => {
   const e = document.createElement('div'); e.className = 'pin off'; p.el = e; p.n = n; pinsEl.append(e); all.push(p);
 }));
 const money = n => lang === 'ar' ? `${n.toLocaleString('ar-EG')} ${CUR.ar}` : `${CUR.en} ${n}`;
@@ -142,7 +143,7 @@ function pinsText() {
     if (p.to !== undefined) { p.el.innerHTML = `<button class="tag l">${NODES[p.to][lang][0]}</button>`; p.el.firstChild.onclick = () => go(p.to); continue; }
     if (p.pay) { p.el.innerHTML = `<button class="tag l">${t().pay}</button>`; p.el.firstChild.onclick = () => openBox(true); continue; }
     const [name, desc] = P[p.id][lang];
-    p.el.innerHTML = `<button class="dot" aria-label="${name}" aria-expanded="false"></button><div class="card pop"><img src="${PHOTO[p.id]}" alt=""><h3 class="d">${name}</h3><p>${desc}</p><div class="row"><b>${money(P[p.id].e)}</b><button class="cta l" ${on.shelf ? '' : 'disabled'}>${on.shelf ? t().add : t().soon}</button></div></div>`;
+    p.el.innerHTML = `<button class="dot" aria-label="${name}" aria-expanded="false"></button><div class="card pop"><img src="${PHOTO[p.id]}" alt=""><h3 class="d">${name}</h3><p>${desc}</p><div class="row"><b>${money(P[p.id].e)}</b><button class="cta l" ${on.shelf && !P[p.id].out ? '' : 'disabled'}>${addLabel(p.id)}</button></div></div>`;
     p.el.firstChild.onclick = () => { const o = p.el.classList.contains('open'); closePins(); if (!o) { p.el.classList.add('open'); p.el.firstChild.setAttribute('aria-expanded', 'true'); } dirty = true; };
     const c = p.el.querySelector('.cta');
     c.onclick = () => addTo(p.id, c);
@@ -161,7 +162,7 @@ function openServices(o) {
 $('#svcbtn').onclick = () => openServices(true);
 $('#svcx').onclick = () => openServices(false);
 const overlay = () => !menu.hidden || !svc.hidden;
-const addLabel = () => on.shelf ? t().add : t().soon;
+const addLabel = id => P[id].out ? t().out : on.shelf ? t().add : t().soon;
 // صورة المنتج بتطير للسلة
 function fly(id, from) {
   const target = !menu.hidden ? $('#menubox') : $('#boxbtn'), a = from.getBoundingClientRect(), b = target.getBoundingClientRect();
@@ -172,11 +173,12 @@ function fly(id, from) {
   im.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${dx * .5}px,${dy * .5 - 90}px) scale(.9)`, opacity: 1, offset: .5 }, { transform: `translate(${dx}px,${dy}px) scale(.2)`, opacity: .4 }], { duration: 750, easing: 'ease-in-out' }).onfinish = () => im.remove();
 }
 function addTo(id, btn) {
+  if (!P[id] || P[id].out) return;
   fly(id, btn);
   cart[id] = Math.min(99, (cart[id] || 0) + 1); cartUI(); const k = $('#cnt'); k.classList.remove('hit'); void k.offsetWidth; k.classList.add('hit');
-  btn.textContent = t().added; setTimeout(() => btn.textContent = addLabel(), 900);
+  btn.textContent = t().added; setTimeout(() => btn.textContent = addLabel(id), 900);
 }
-const card = id => { const [name, desc] = P[id][lang]; return `<article class="item"><button class="pic" data-see="${id}" aria-label="${name}"><img src="${PHOTO[id]}" alt="${name}" loading="lazy" decoding="async"></button><div class="txt"><h3>${name}</h3><p>${desc}</p><div class="row"><b>${money(P[id].e)}</b><span class="acts"><button class="ico" data-fav="${id}" aria-pressed="${favs.has(id)}" aria-label="${X[lang].fav}">♥</button><button class="ico" data-share="${id}" aria-label="${X[lang].share}">↗</button><button class="cta l" data-add="${id}" ${on.shelf ? '' : 'disabled'}>${addLabel()}</button></span></div></div></article>`; };
+const card = id => { const [name, desc] = P[id][lang]; return `<article class="item"><button class="pic" data-see="${id}" aria-label="${name}"><img src="${PHOTO[id]}" alt="${name}" loading="lazy" decoding="async"></button><div class="txt"><h3>${name}</h3><p>${desc}</p><div class="row"><b>${money(P[id].e)}</b><span class="acts"><button class="ico" data-fav="${id}" aria-pressed="${favs.has(id)}" aria-label="${X[lang].fav}">♥</button><button class="ico" data-share="${id}" aria-label="${X[lang].share}">↗</button><button class="cta l" data-add="${id}" ${on.shelf && !P[id].out ? '' : 'disabled'}>${addLabel(id)}</button></span></div></div></article>`; };
 function drawMenu() {
   const s = t(); $('#menut').textContent = s.menu; $('#mnote').textContent = s.sample; $('#menux').setAttribute('aria-label', s.close);
   const x = X[lang], q = $('#q'); q.placeholder = x.search; q.setAttribute('aria-label', x.search); $('#helpbtn').textContent = x.help;
@@ -201,11 +203,11 @@ function fillRail(r) {
 }
 $('#q').oninput = e => { query = e.target.value; if (query) cat = 'all'; drawMenu(); };
 const pop = $('#helper');
-const openHelper = () => helper(pop, { lang: () => lang, money, addAll: ids => { if (!on.shelf) set('shelf', true); for (const id of ids) cart[id] = Math.min(99, (cart[id] || 0) + 1); cartUI(); if (!menu.hidden) openMenu(false); if (!svc.hidden) openServices(false); openBox(true); } });
+const openHelper = () => helper(pop, { lang: () => lang, money, addAll: ids => { if (!on.shelf) set('shelf', true); for (const id of ids.filter(k => P[k] && !P[k].out)) cart[id] = Math.min(99, (cart[id] || 0) + 1); cartUI(); if (!menu.hidden) openMenu(false); if (!svc.hidden) openServices(false); openBox(true); } });
 $('#helpbtn').onclick = openHelper; $('#svchelp').onclick = openHelper;
 pop.onclick = e => { if (e.target === pop || e.target.closest('.x')) pop.hidden = true; };
 async function share(id, btn) {
-  const url = `https://bascota.netlify.app/#p-${id}`, data = { title: 'Bascota', text: P[id][lang][0], url };
+  const url = `${location.protocol === 'https:' && !/claude/.test(location.host) ? location.origin : 'https://bascota.netlify.app'}/#p-${id}`, data = { title: BRAND.name.en, text: P[id][lang][0], url };
   try { if (navigator.share) { await navigator.share(data); return; } } catch (e) { if (e.name === 'AbortError') return; }
   try { await navigator.clipboard.writeText(url); btn.textContent = '✓'; btn.title = X[lang].linked; setTimeout(() => btn.textContent = '↗', 1200); } catch {}
 }
@@ -251,7 +253,7 @@ $('#logo').onclick = e => { e.preventDefault(); go(1); };
 const mx = x => (x + 8) / 16 * 280 + 10, mz = z => (z + 6) / 14 * 190 + 5;
 function drawMap() {
   const room = (i, x, z, c) => `<rect x="${mx(x)}" y="${mz(z)}" width="138" height="79" rx="5" fill="${c}"/><text x="${mx(x) + 70}" y="${mz(z) + 45}" text-anchor="middle">${NODES[i][lang][0]}</text>`;
-  map.innerHTML = `<svg viewBox="0 0 300 200">${room(5, -8, -6, '#cfe0d8')}${room(6, 0, -6, '#f6cdd1')}${room(4, -8, 0, '#efc9a6')}${room(3, 0, 0, '#ffe2a0')}<text x="60" y="190" text-anchor="middle">${NODES[2][lang][0]}</text><g id="me"><path d="M0 0 L-22 -40 A46 46 0 0 1 22 -40Z" fill="#4a1e0c" opacity=".22"/><circle r="8" fill="#4a1e0c" stroke="#e8a22e" stroke-width="3.5"/></g></svg>`;
+  map.innerHTML = `<svg viewBox="0 0 300 200">${room(5, -8, -6, '#cfe0d8')}${room(6, 0, -6, '#f6cdd1')}${room(4, -8, 0, '#efc9a6')}${room(3, 0, 0, '#ffe2a0')}<text x="60" y="190" text-anchor="middle">${NODES[2][lang][0]}</text><g id="me"><path d="M0 0 L-22 -40 A46 46 0 0 1 22 -40Z" fill="${BRAND.colors.cocoa}" opacity=".22"/><circle r="8" fill="${BRAND.colors.cocoa}" stroke="${BRAND.colors.butter}" stroke-width="3.5"/></g></svg>`;
 }
 map.onclick = () => go(0);
 function placeMap() { const me = $('#me'); if (me) me.setAttribute('transform', `translate(${mx(clamp(camera.position.x, -8, 8)).toFixed(1)} ${clamp(mz(camera.position.z), 8, 184).toFixed(1)}) rotate(${(-camera.rotation.y * 180 / Math.PI).toFixed(1)})`); }
@@ -275,18 +277,19 @@ function ui() {
 
 /* ---------- order ---------- */
 const box = $('#box'), bb = $('#boxbtn');
-const cart = {}; for (const [k, q] of Object.entries(store.get('cart', {}))) if (Object.hasOwn(P, k) && q > 0) cart[k] = Math.min(99, q | 0);
+const cart = {}; for (const [k, q] of Object.entries(store.get('cart', {}))) if (Object.hasOwn(P, k) && !P[k].out && q > 0) cart[k] = Math.min(99, q | 0);
 const form = { name: '', phone: '', how: 'pick', addr: '', date: '', notes: '', gift: false, to: '', card: '' };
 const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const orderNo = 'BS-' + Date.now().toString(36).slice(-5).toUpperCase();
 const remember = () => store.set('last', cart);
-const lastOrder = () => Object.entries(store.get('last', {}) || {}).filter(([k, q]) => Object.hasOwn(P, k) && q > 0);
+const lastOrder = () => Object.entries(store.get('last', {}) || {}).filter(([k, q]) => Object.hasOwn(P, k) && !P[k].out && q > 0);
 const ids = () => Object.keys(cart).filter(k => cart[k] > 0);
 const total = () => ids().reduce((a, k) => a + cart[k] * P[k].e, 0);
 function orderText() {
   const s = t();
   return [s.hello, `${s.orderNo}: ${orderNo}`, '', ...ids().map(k => `• ${P[k][lang][0]} × ${num(cart[k])} = ${money(cart[k] * P[k].e)}`), `${s.total}: ${money(total())}`, '', `${s.name}: ${form.name}`, `${s.phone}: ${form.phone}`, `${s.how}: ${form.how === 'pick' ? s.pick : s.deliver}`, ...(form.how === 'deliver' && form.addr ? [`${s.addr}: ${form.addr}`] : []), ...(form.date ? [`${s.date}: ${form.date}`] : []), ...(form.notes ? [`${s.notes}: ${form.notes}`] : []), ...(form.gift ? [`${X[lang].giftLine}: ${form.to}`, ...(form.card ? [`${X[lang].card}: ${form.card}`] : [])] : [])].join('\n');
 }
+const note = () => !SHOP.accepting ? SHOP.closedMsg[lang] || t().closed : WHATSAPP ? '' : t().nonum;
 function cartUI() {
   store.set('cart', cart);
   const s = t(), K = ids(), q = K.reduce((a, k) => a + cart[k], 0); $('#cnt').textContent = num(q); $('#menubox b').textContent = num(q); $('#menubox span').textContent = s.cart;
@@ -301,10 +304,10 @@ function cartUI() {
     ${inp('addr', s.addr, 'text', 'maxlength="200"')}${inp('date', s.date, 'date', `min="${min}"`)}${inp('notes', s.notes, 'text', 'maxlength="300"')}
     <label class="check" for="f-gift"><input id="f-gift" type="checkbox" ${form.gift ? 'checked' : ''}>${X[lang].gift}</label>
     ${inp('to', X[lang].to, 'text', 'maxlength="60"')}${inp('card', X[lang].card, 'text', 'maxlength="150"')}
-    <a class="cta l wide" id="send" target="_blank" rel="noopener">${s.send}</a><button type="button" class="ghost l wide" id="copy">${s.copy}</button><p id="msg" role="status">${WHATSAPP ? '' : s.nonum}</p><textarea id="raw" readonly rows="7" hidden></textarea></form>`;
+    <a class="cta l wide" id="send" target="_blank" rel="noopener">${s.send}</a><button type="button" class="ghost l wide" id="copy">${s.copy}</button><p id="msg" role="status">${note()}</p><textarea id="raw" readonly rows="7" hidden></textarea></form>`;
     const send = $('#send'), msg = $('#msg'), ok = () => form.name.trim() && form.phone.trim();
-    const sync = () => { $('#f-addr').parentElement.hidden = form.how !== 'deliver'; $('#f-to').parentElement.hidden = $('#f-card').parentElement.hidden = !form.gift; send.href = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(orderText())}`; };
-    $('#f').oninput = e => { form[e.target.id.slice(2)] = e.target.type === 'checkbox' ? e.target.checked : e.target.value; sync(); msg.textContent = WHATSAPP ? '' : s.nonum; };
+    const sync = () => { $('#f-addr').parentElement.hidden = form.how !== 'deliver'; $('#f-to').parentElement.hidden = $('#f-card').parentElement.hidden = !form.gift; if (SHOP.accepting) send.href = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(orderText())}`; send.classList.toggle('off', !SHOP.accepting); $('#copy').disabled = !SHOP.accepting; };
+    $('#f').oninput = e => { form[e.target.id.slice(2)] = e.target.type === 'checkbox' ? e.target.checked : e.target.value; sync(); msg.textContent = note(); };
     $('#f').onsubmit = e => e.preventDefault();
     send.onclick = e => { if (!ok()) { e.preventDefault(); msg.textContent = s.need; } else remember(); };
     $('#copy').onclick = async () => { if (!ok()) { msg.textContent = s.need; return; } try { await navigator.clipboard.writeText(orderText()); remember(); msg.textContent = s.copied; } catch { const r = $('#raw'); r.hidden = false; r.value = orderText(); r.select(); msg.textContent = s.failed; } };
@@ -323,7 +326,7 @@ function setLang(l) {
   document.querySelectorAll('.modes button').forEach((b, i) => b.textContent = s.view[i]);
   NODES.forEach(n => n.chip && (n.chip.textContent = n[l][0]));
   FX.forEach(f => { f.el.innerHTML = `<span>${f[l]}</span><i></i>`; f.el.setAttribute('aria-checked', on[f.id]); });
-  $('#word').textContent = s.brand; $('#boxt').textContent = s.cart; $('#lang').textContent = l === 'ar' ? 'EN' : 'ع';
+  $('#word').textContent = s.brand; const an = $('#announce'); an.textContent = SHOP.announce[l]; an.hidden = !SHOP.announce[l]; $('#boxt').textContent = s.cart; $('#lang').textContent = l === 'ar' ? 'EN' : 'ع';
   headNow = -1; hintNow = undefined; railFor = ''; $('#menubtn').textContent = s.menu; $('#svcbtn').textContent = serviceTitle(l); $('#svchelp').textContent = X[l].help; if (!svc.hidden) services.draw(l); $('#headmenu').textContent = s.see; openSheet(null); pop.hidden = true; S && writeTags(); pinsText(); drawMap(); drawMenu(); cartUI(); dirty = true;
 }
 $('#lang').onclick = () => setLang(lang === 'ar' ? 'en' : 'ar');
@@ -357,7 +360,7 @@ addEventListener('resize', size);
 async function start() {
   for (const i of document.querySelectorAll('.brandimg')) i.src = logo.src;
   try { await logo.decode(); } catch {}
-  try { await Promise.all([document.fonts.load('900 100px Archivo'), document.fonts.load('800 60px Alexandria', 'بسكوتة'), document.fonts.load('900 60px Archivo')]); } catch {}
+  try { await Promise.all([document.fonts.load('900 100px Archivo'), document.fonts.load('800 60px Alexandria', BRAND.name.ar), document.fonts.load('900 60px Archivo')]); } catch {}
   size(); setLang(lang); openBox(false); fromHash();
   try {
     renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' });

@@ -20,3 +20,6 @@ import pound from './img/pound.webp';
 import swiss from './img/swiss.webp';
 import waffle from './img/waffle.webp';
 export const PHOTO = { baklava, basbousa, brownie, butter, cheesecake, choc, choccake, cinnamon, croissant, danish, donut, fiteer, kunafa, maamoul, maamoulg, muffin, pancake, pound, swiss, waffle };
+
+// خامات الأكل الـ3D بتفضل من الصور الأصلية حتى لو صاحب المتجر غيّر صور المنيو
+export const ART = { ...PHOTO };

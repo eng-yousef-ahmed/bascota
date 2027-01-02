@@ -10,7 +10,7 @@ export const matches = (id, q) => !q || ['ar', 'en'].some(l => norm(P[id][l].joi
 
 // تشكيلة متنوعة في حدود الميزانية: صنف من كل قسم بالدور
 export function suggest(budget, cats) {
-  const pool = cats.map(c => Object.keys(P).filter(id => P[id].c === c).sort(() => Math.random() - .5));
+  const pool = cats.map(c => Object.keys(P).filter(id => P[id].c === c && !P[id].out).sort(() => Math.random() - .5));
   pool.sort(() => Math.random() - .5);
   const out = {}; let left = budget, took = true;
   while (took) {

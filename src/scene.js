@@ -1,8 +1,10 @@
 import * as THREE from 'three';
+import { BRAND, num } from './brand.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
-export const C = { cream: 0xfbf3e4, butter: 0xe8a22e, cocoa: 0x4a1e0c, choco: 0x5a3220, berry: 0xd2452f, pist: 0x9dbb5a, dough: 0xe0a85c, crust: 0xc47f35, wood: 0xc99663, wall: 0xf3e3c6, white: 0xfffaf2, steel: 0xc9ccd0, leaf: 0x4f8a4b };
+const B = BRAND.colors;
+export const C = { cream: num(B.cream), butter: num(B.butter), cocoa: num(B.cocoa), choco: 0x5a3220, berry: num(B.berry), pist: 0x9dbb5a, dough: 0xe0a85c, crust: 0xc47f35, wood: num(B.wood), wall: num(B.wall), white: 0xfffaf2, steel: 0xc9ccd0, leaf: 0x4f8a4b };
 
 /* ---------- natural surfaces: tileable value noise ---------- */
 const hash = (x, y, s) => { let h = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(s, 1442695041); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967295; };
@@ -42,15 +44,16 @@ import logoUrl from './logo.webp';
 import makeFood from './food.js';
 import makePeople from './people.js';
 import { PHOTO } from './photos.js';
-export const logo = new Image(); logo.src = logoUrl;
+import { P } from './data.js';
+export const logo = new Image(); logo.src = BRAND.logo || logoUrl;
 // brand logo, shared by the sign, the boxes and the flag
 export function drawMark(x, cx, cy, r) { x.drawImage(logo, cx - r * 1.15, cy - r * 1.15, r * 2.3, r * 2.3); }
 function signTex(bg, fg, sub, mark = true) {
   return canvasTex(1024, 300, (x, w, h) => {
     if (bg) { x.fillStyle = bg; x.beginPath(); x.roundRect(0, 0, w, h, 60); x.fill(); }
     x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.fillStyle = fg; x.font = '900 italic 110px Archivo'; x.fontStretch = 'condensed'; x.fillText('BASCOTA', mark ? 180 : 145, 150, mark ? 310 : 245);
-    x.direction = 'rtl'; x.font = '700 82px Alexandria'; x.fillStyle = sub; x.fillText('بسكوتة', mark ? 844 : 879, 150, mark ? 310 : 245);
+    x.fillStyle = fg; x.font = '900 italic 110px Archivo'; x.fontStretch = 'condensed'; x.fillText(BRAND.name.en.toUpperCase(), mark ? 180 : 145, 150, mark ? 310 : 245);
+    x.direction = 'rtl'; x.font = '700 82px Alexandria'; x.fillStyle = sub; x.fillText(BRAND.name.ar, mark ? 844 : 879, 150, mark ? 310 : 245);
     if (mark) drawMark(x, 512, 150, 128);
   });
 }
@@ -73,7 +76,7 @@ function plant(p, x, z, s = 1) {
 function counter(p, x, z, w, d, ry = 0, top = C.white) { const g = group(p, x, 0, z, ry); box(g, w, .86, d, C.wood, 0, .43, 0, .05); box(g, w + .12, .09, d + .12, top, 0, .905, 0, .04); for (let i = 0; i < Math.floor(w / .35); i++) box(g, .05, .7, .03, 0xb98350, -w / 2 + .25 + i * .35, .43, d / 2 + .005, .01); return g; }
 function wallShelf(p, len, y) { box(p, len, .07, .55, C.wood, 0, y, 0, .02); for (let i = -1; i <= 1; i++) box(p, .07, .22, .4, C.cocoa, i * len * .42, y - .14, -.06, .01); }
 function frame(p, x, y, z, ry, ar, en) {
-  const t = canvasTex(600, 360, (c, w, h) => { c.fillStyle = '#4a1e0c'; c.fillRect(0, 0, w, h); c.strokeStyle = '#e8a22e'; c.lineWidth = 10; c.strokeRect(24, 24, w - 48, h - 48); c.textAlign = 'center'; c.fillStyle = '#fbf3e4'; c.direction = 'rtl'; c.font = '800 80px Alexandria'; c.fillText(ar, w / 2, 170, 500); c.direction = 'ltr'; c.fillStyle = '#e8a22e'; c.font = '900 66px Archivo'; c.fillText(en, w / 2, 280, 500); });
+  const t = canvasTex(600, 360, (c, w, h) => { c.fillStyle = B.cocoa; c.fillRect(0, 0, w, h); c.strokeStyle = B.butter; c.lineWidth = 10; c.strokeRect(24, 24, w - 48, h - 48); c.textAlign = 'center'; c.fillStyle = B.cream; c.direction = 'rtl'; c.font = '800 80px Alexandria'; c.fillText(ar, w / 2, 170, 500); c.direction = 'ltr'; c.fillStyle = B.butter; c.font = '900 66px Archivo'; c.fillText(en, w / 2, 280, 500); });
   plane(p, 1.5, .9, t, x, y, z, ry, { transparent: false });
 }
 
@@ -88,7 +91,7 @@ const TAGS = [
 const EYE = { 3: [.3, 3.3], 4: [-.3, 3.3], 5: [-4, 1.5], 6: [4, 1.5] };
 function priceTags(world) {
   const g = group(world); g.userData.keep = true;
-  const list = TAGS.map(([id, x, y, z, room]) => {
+  const list = TAGS.filter(t => P[t[0]]).map(([id, x, y, z, room]) => {
     const c = document.createElement('canvas'); c.width = 384; c.height = 192;
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
     const m = new THREE.Mesh(new THREE.PlaneGeometry(.46, .23), new THREE.MeshBasicMaterial({ map: t, toneMapped: false, color: 0xe9e2d6 }));
@@ -96,9 +99,9 @@ function priceTags(world) {
     return { id, c, t, m };
   });
   const write = (text, lang) => { for (const { id, c, t } of list) { const x = c.getContext('2d'), [name, price] = text(id);
-    x.fillStyle = '#fffaf2'; x.fillRect(0, 0, 384, 192); x.strokeStyle = '#4a1e0c'; x.lineWidth = 10; x.strokeRect(5, 5, 374, 182); x.fillStyle = '#e8a22e'; x.fillRect(10, 10, 364, 20);
+    x.fillStyle = '#fffaf2'; x.fillRect(0, 0, 384, 192); x.strokeStyle = B.cocoa; x.lineWidth = 10; x.strokeRect(5, 5, 374, 182); x.fillStyle = B.butter; x.fillRect(10, 10, 364, 20);
     x.textAlign = 'center'; x.textBaseline = 'middle'; x.direction = lang === 'ar' ? 'rtl' : 'ltr';
-    x.fillStyle = '#4a1e0c'; x.font = '700 44px Alexandria'; x.fillText(name, 192, 76, 350); x.fillStyle = '#b8321f'; x.font = '800 62px Alexandria'; x.fillText(price, 192, 142, 350); t.needsUpdate = true; } };
+    x.fillStyle = B.cocoa; x.font = '700 44px Alexandria'; x.fillText(name, 192, 76, 350); x.fillStyle = '#b8321f'; x.font = '800 62px Alexandria'; x.fillText(price, 192, 142, 350); t.needsUpdate = true; } };
   return { meshes: list.map(l => l.m), group: g, write };
 }
 
@@ -114,7 +117,7 @@ export function buildScene(scene) {
   for (let i = -6; i <= 6; i++) box(world, 1.1, .02, .14, C.cream, i * 2, .015, 11.4, 0);
   const tiles = (a, b, n) => { const t = canvasTex(1024, 1024, x => { for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { x.fillStyle = (i + j) % 2 ? b : a; x.fillRect(i * 128, j * 128, 128, 128); const s = hash(i, j, 50) - .5; x.fillStyle = s > 0 ? `rgba(255,255,255,${s * .16})` : `rgba(60,30,10,${-s * .14})`; x.fillRect(i * 128, j * 128, 128, 128); for (let k = 0; k < 260; k++) { x.fillStyle = k % 2 ? 'rgba(90,55,30,.10)' : 'rgba(255,255,255,.16)'; x.fillRect(i * 128 + hash(k, i, j + 60) * 126, j * 128 + hash(k, j, i + 80) * 126, 2, 2); } x.strokeStyle = 'rgba(95,70,50,.45)'; x.lineWidth = 3; x.strokeRect(i * 128, j * 128, 128, 128); } }); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(n, n * .75); return t; };
   const floor = (x, z, tex) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(8, 6), new THREE.MeshStandardMaterial({ map: tex, roughness: .3, envMapIntensity: .8 })); m.rotation.x = -Math.PI / 2; m.position.set(x, .002, z); m.receiveShadow = true; world.add(m); };
-  floor(4, 3, tiles('#f8ecd4', '#eed7a8', 1)); floor(-4, 3, tiles('#f6e6d0', '#d99a72', 1.5)); floor(-4, -3, tiles('#efe9df', '#c9bdae', 2)); floor(4, -3, tiles('#fbeae6', '#efc3c0', 1));
+  const fl = BRAND.floors; floor(4, 3, tiles(fl[0], fl[1], 1)); floor(-4, 3, tiles(fl[2], fl[3], 1.5)); floor(-4, -3, tiles(fl[4], fl[5], 2)); floor(4, -3, tiles(fl[6], fl[7], 1));
 
   // outer walls + partitions
   const wall = (w, h, d, x, z, c = C.wall) => { box(world, w, h, d, c, x, h / 2, z, .03); box(world, w + .06, .1, d + .06, C.cocoa, x, h + .05, z, .03); };
@@ -136,7 +139,7 @@ export function buildScene(scene) {
   box(facade, 5.3, 1.6, .26, C.cocoa, 0, 4.0, 0, .08);
   const ring = (r, c, z) => { const m = cyl(facade, r, r, .08, c, 0, 4.0, z, 64, { roughness: .5, plain: true }); m.rotation.x = Math.PI / 2; };
   ring(1.02, C.butter, .1); ring(.96, 0xfbf3e4, .12);
-  const sm = plane(facade, 4.4, 1.29, signTex(null, '#fbf3e4', '#e8a22e', false), 0, 4.0, .15);
+  const sm = plane(facade, 4.4, 1.29, signTex(null, B.cream, B.butter, false), 0, 4.0, .15);
   neon.push({ m: sm.material, map: true });
   const badge = canvasTex(720, 720, x => x.drawImage(logo, 0, 0, 720, 720));
   const bm = new THREE.Mesh(new THREE.PlaneGeometry(1.74, 1.74), new THREE.MeshBasicMaterial({ map: badge, transparent: true, alphaTest: .08, toneMapped: false })); bm.position.set(0, 4.0, .175); facade.add(bm);
@@ -158,7 +161,7 @@ export function buildScene(scene) {
   const bench = group(world, -4.2, 0, 7.5); for (let i = 0; i < 3; i++) box(bench, 2, .07, .17, C.wood, 0, .48, -.2 + i * .2); box(bench, 2, .3, .07, C.wood, 0, .85, -.34); for (const s of [-.85, .85]) box(bench, .09, .48, .55, C.cocoa, s, .24, 0);
   plant(world, -2.6, 6.55); plant(world, 2.3, 6.6); plant(world, 7.4, 6.8, 1.3); plant(world, -7.4, 6.8, 1.2);
   // chalk board
-  const ab = group(world, 2.9, 0, 7.3, -.3); box(ab, .8, 1.1, .08, C.wood, 0, .6, 0); plane(ab, .68, .94, canvasTex(340, 470, (x, w, h) => { x.fillStyle = '#2b2320'; x.fillRect(0, 0, w, h); drawMark(x, 170, 120, 75); x.textAlign = 'center'; x.fillStyle = '#fbf3e4'; x.direction = 'rtl'; x.font = '800 50px Alexandria'; x.fillText('طالع من', 170, 280); x.fillText('الفرن', 170, 350); x.fillStyle = '#e8a22e'; x.font = '900 44px Archivo'; x.direction = 'ltr'; x.fillText('FRESH TODAY', 170, 430); }), 0, .6, .05);
+  const ab = group(world, 2.9, 0, 7.3, -.3); box(ab, .8, 1.1, .08, C.wood, 0, .6, 0); plane(ab, .68, .94, canvasTex(340, 470, (x, w, h) => { x.fillStyle = '#2b2320'; x.fillRect(0, 0, w, h); drawMark(x, 170, 120, 75); x.textAlign = 'center'; x.fillStyle = B.cream; x.direction = 'rtl'; x.font = '800 50px Alexandria'; x.fillText(BRAND.signs.board.ar, 170, 320, 310); x.fillStyle = B.butter; x.font = '900 44px Archivo'; x.direction = 'ltr'; x.fillText(BRAND.signs.board.en, 170, 430, 310); }), 0, .6, .05);
 
   /* ---- cookie wall: x+ ---- */
   const cw = group(world, 7.72, 0, 3, -Math.PI / 2), cws = group(stock, 7.72, 0, 3, -Math.PI / 2);
@@ -166,7 +169,7 @@ export function buildScene(scene) {
   for (let i = 0; i < 11; i++) { const x = -2.3 + i * .46; if (i % 3 === 0) jar(cws, x, 2.29, 0, C.dough); else if (i % 3 === 1) jar(cws, x, 2.29, 0, C.butter); else jar(cws, x, 2.29, 0, C.choco); }
   for (let i = 0; i < 6; i++) bagBox(cws, -2.15 + i * .86, 1.59, 0, 1.15);
   for (let i = 0; i < 12; i++) { const x = -2.3 + i * .42; cookie(cws, x, .89, .02, i % 4 < 2 ? C.dough : C.choco, i % 4 < 2 ? C.choco : C.cream); cookie(cws, x + .03, .96, .02, i % 4 < 2 ? C.dough : C.choco, i % 4 < 2 ? C.choco : C.cream, .9); }
-  frame(cw, 0, 3.22, -.14, 0, 'طازة كل يوم', 'BAKED DAILY');
+  frame(cw, 0, 3.22, -.14, 0, BRAND.signs.cookies.ar, BRAND.signs.cookies.en);
   counter(world, 4.2, 2.6, 2.4, 1.1);
   const is = group(stock, 4.2, .95, 2.6);
   for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) cookie(is, -.85 + i * .25, 0, -.28 + j * .28);
@@ -179,7 +182,7 @@ export function buildScene(scene) {
   wallShelf(ow, 5.2, 1.6); wallShelf(ow, 5.2, 2.3);
   for (let i = 0; i < 4; i++) tray(ows, -1.95 + i * 1.3, 1.65, 0, ['maamoul', 'ghoraiba', 'baklava', 'basbousa'][i]);
   for (let i = 0; i < 9; i++) jar(ows, -2.2 + i * .55, 2.34, 0, i % 2 ? C.pist : 0x9a5b2b);
-  frame(ow, 0, 3.25, -.14, 0, 'حلويات شرقي', 'ORIENTAL');
+  frame(ow, 0, 3.25, -.14, 0, BRAND.signs.oriental.ar, BRAND.signs.oriental.en);
   counter(world, -4.6, 2.5, 3.6, 1.2, 0, C.cocoa);
   const sw = group(stock, -4.6, .95, 2.5);
   tray(sw, -1.2, 0, 0, 'kunafa'); tray(sw, 0, 0, 0, 'basbousa'); tray(sw, 1.2, 0, 0, 'baklava');
@@ -216,13 +219,13 @@ export function buildScene(scene) {
   for (let i = 0; i < 5; i++) jar(st, -.85 + i * .42, 1.88, 0, [C.choco, C.pist, C.dough, 0xf4e4c1, 0x9a1f2d][i]);
   tray(bd, -.45, .02, -.0, 'fiteer'); bd.children.at(-1).scale.set(.55, .55, .55);
   for (let i = 0; i < 3; i++) croissant(bd, .2 + i * .2, .0, -.3);
-  frame(world, -7.98, 2.1, -.9, Math.PI / 2, 'مطبخ البيت', 'HOME KITCHEN');
+  frame(world, -7.98, 2.1, -.9, Math.PI / 2, BRAND.signs.kitchen.ar, BRAND.signs.kitchen.en);
 
   /* ---- cake studio: back right ---- */
   const back = group(world, 4, 0, -5.7), bs = group(stock, 4, 0, -5.7);
   wallShelf(back, 5.6, 1.75);
   for (let i = 0; i < 9; i++) [cupcake, swiss, cupcake, loaf, cupcake, cheesecake][i % 6](bs, -2.4 + i * .6, 1.79, 0);
-  const bt = plane(back, 2.9, .85, signTex('#4a1e0c', '#fbf3e4', '#e8a22e'), 0, 2.65, -.18); neon.push({ m: bt.material, map: true });
+  const bt = plane(back, 2.9, .85, signTex(B.cocoa, B.cream, B.butter), 0, 2.65, -.18); neon.push({ m: bt.material, map: true });
   const tube2 = M(0xffd56a, { emissive: 0xffb521, emissiveIntensity: 2 }); for (const y of [2.18, 3.12]) mesh(back, new THREE.BoxGeometry(3.1, .045, .05), tube2, 0, y, -.16, false); neon.push({ m: tube2, i: 2 });
   point('neon', 4, 2.6, -4.6, 0xffc14d, 4, 5);
   counter(world, 4, -4.6, 5, .8);
@@ -250,11 +253,11 @@ export function buildScene(scene) {
   box(till, .34, .1, .3, 0x2b2320, -.35, 1.0, 0, .02); const scr = box(till, .4, .28, .04, 0x2b2320, -.35, 1.25, .08, .02); scr.rotation.x = .2;
   box(till, .14, .05, .2, 0x2b2320, .12, .975, -.12, .02); box(till, .1, .01, .07, 0x9dbb5a, .12, 1.005, -.15, 0);
   for (const [x, h] of [[.5, .36], [.76, .28]]) { box(till, .22, h, .16, 0xd9b27c, x, .95 + h / 2, .04, .01, { plain: true }); plane(till, .17, .17, canvasTex(256, 256, q => drawMark(q, 128, 128, 105)), x, .95 + h / 2, -.045, Math.PI); }
-  const pay = canvasTex(640, 220, (c, w, h) => { c.fillStyle = '#4a1e0c'; c.beginPath(); c.roundRect(0, 0, w, h, 40); c.fill(); c.textAlign = 'center'; c.fillStyle = '#fbf3e4'; c.direction = 'rtl'; c.font = '800 96px Alexandria'; c.fillText('الكاشير', w / 2, 112); c.direction = 'ltr'; c.fillStyle = '#e8a22e'; c.font = '900 60px Archivo'; c.fillText('PAY HERE', w / 2, 190); });
+  const pay = canvasTex(640, 220, (c, w, h) => { c.fillStyle = B.cocoa; c.beginPath(); c.roundRect(0, 0, w, h, 40); c.fill(); c.textAlign = 'center'; c.fillStyle = B.cream; c.direction = 'rtl'; c.font = '800 96px Alexandria'; c.fillText(BRAND.signs.pay.ar, w / 2, 112, 600); c.direction = 'ltr'; c.fillStyle = B.butter; c.font = '900 60px Archivo'; c.fillText(BRAND.signs.pay.en, w / 2, 190, 600); });
   plane(world, 1.3, .45, pay, 5.4, .55, 4.34, Math.PI);
   /* ---- يفط الأقسام وزجاج العرض ---- */
-  frame(world, -4.2, 3.0, -5.9, 0, 'المخبوزات', 'PASTRIES');
-  frame(world, 4, 3.55, -5.9, 0, 'وافل وكيك', 'DESSERTS');
+  frame(world, -4.2, 3.0, -5.9, 0, BRAND.signs.pastries.ar, BRAND.signs.pastries.en);
+  frame(world, 4, 3.55, -5.9, 0, BRAND.signs.desserts.ar, BRAND.signs.desserts.en);
   const glass = (x, z, w, d) => { const o = { transparent: true, opacity: .13, roughness: .02, metalness: .2, envMapIntensity: 2.5, depthWrite: false, plain: true }; box(world, w, .3, .015, 0xffffff, x, 1.1, z + d / 2, 0, o).castShadow = false; box(world, w, .025, .04, C.butter, x, 1.26, z + d / 2, .01, { metalness: .8, roughness: .25, plain: true }); for (const s of [-1, 1]) box(world, .03, .32, .03, C.butter, x + s * w / 2, 1.11, z + d / 2, .005, { metalness: .8, roughness: .25, plain: true }); };
   glass(-4.6, 2.5, 3.6, 1.1); glass(4, -4.6, 5, .7);
   const tags = priceTags(world);

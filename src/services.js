@@ -1,5 +1,5 @@
 // صفحة "خدماتنا": الطلبات الخاصة، طريقة الطلب، التوصيل والأسئلة
-import { WHATSAPP, BIZ, CATS } from './data.js';
+import { WHATSAPP, BIZ, CATS, SHOP, T } from './data.js';
 
 const S = {
   ar: { title: 'خدماتنا', special: 'اطلب على ذوقك', cake: 'تورتة مخصوصة', party: 'مناسبة أو كمية', occ: 'المناسبة', occs: ['عيد ميلاد', 'خطوبة أو فرح', 'تخرج', 'مولود', 'عزومة', 'شغل أو هدايا', 'حاجة تانية'], people: 'عدد الأشخاص', flavor: 'الطعم والحشو', write: 'الكتابة على التورتة', items: 'الأصناف اللي عايزها', budget: 'ميزانيتك (اختياري)', date: 'يوم الاستلام', details: 'تفاصيل تانية', name: 'الاسم', phone: 'رقم الموبايل', send: 'ابعت على واتساب', copy: 'انسخ الطلب', copied: 'اتنسخ. الصقه في واتساب.', failed: 'حدد النص وانسخه.', need: 'اكتب الاسم ورقم الموبايل الأول.', nonum: 'رقم واتساب المحل لسه ما اتضافش.', quote: 'السعر والميعاد بنأكدهم معاك قبل ما نبدأ.', helloCake: 'طلب تورتة مخصوصة من موقع بسكوتة', helloParty: 'طلب مناسبة من موقع بسكوتة',
@@ -23,7 +23,8 @@ export default function makeServices(el) {
     const line = (label, v) => v.trim() ? [`${label}: ${v.trim()}`] : [];
     return [cake ? s.helloCake : s.helloParty, '', `${s.occ}: ${s.occs[form.occ]}`, ...line(s.people, form.people), ...(cake ? [...line(s.flavor, form.flavor), ...line(s.write, form.write)] : [...line(s.items, CATS.filter(c => form.items[c.id]).map(c => c[lang]).join(lang === 'ar' ? '، ' : ', ')), ...line(s.budget, form.budget)]), ...line(s.date, form.date), ...line(s.details, form.details), '', `${s.name}: ${form.name}`, `${s.phone}: ${form.phone}`].join('\n');
   };
-  const sync = () => { q('#s-send').href = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(text())}`; };
+  const note = () => !SHOP.accepting ? SHOP.closedMsg[lang] || T[lang].closed : WHATSAPP ? '' : S[lang].nonum;
+  const sync = () => { if (SHOP.accepting) q('#s-send').href = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(text())}`; q('#s-send').classList.toggle('off', !SHOP.accepting); q('#s-copy').disabled = !SHOP.accepting; };
   function draw(l = lang) {
     lang = l; const s = S[l], cake = form.kind === 'cake';
     const d = new Date(Date.now() + 864e5), min = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -39,13 +40,13 @@ export default function makeServices(el) {
         ${inp('date', s.date, `min="${min}"`, 'date')}${inp('details', s.details, 'maxlength="300"')}
         ${inp('name', s.name, 'autocomplete="name" maxlength="60"')}${inp('phone', s.phone, 'autocomplete="tel" dir="ltr" maxlength="20"', 'tel')}
         <p class="wide">${s.quote}</p>
-        <a class="cta l wide" id="s-send" target="_blank" rel="noopener">${s.send}</a><button type="button" class="ghost l wide" id="s-copy">${s.copy}</button><p id="s-msg" class="wide" role="status">${WHATSAPP ? '' : s.nonum}</p><textarea id="s-raw" class="wide" readonly rows="7" hidden></textarea>
+        <a class="cta l wide" id="s-send" target="_blank" rel="noopener">${s.send}</a><button type="button" class="ghost l wide" id="s-copy">${s.copy}</button><p id="s-msg" class="wide" role="status">${note()}</p><textarea id="s-raw" class="wide" readonly rows="7" hidden></textarea>
       </form></section>
     <section class="svc"><h3>${s.how}</h3><ol class="steps">${s.steps.map(([a, b]) => `<li><b>${a}</b><span>${b}</span></li>`).join('')}</ol></section>
     <section class="svc"><h3>${s.info}</h3><dl>${['areas', 'fee', 'hours', 'notice', 'payment'].map(k => `<div><dt>${s[k]}</dt><dd>${esc(BIZ[k][l] || s.ask)}</dd></div>`).join('')}${/^[\w.]+$/.test(BIZ.instagram) ? `<div><dt>${s.insta}</dt><dd><a href="https://instagram.com/${BIZ.instagram}" target="_blank" rel="noopener" dir="ltr">@${BIZ.instagram}</a></dd></div>` : ''}</dl></section>
     <section class="svc"><h3>${s.faq}</h3>${s.qa.map(([a, b]) => `<details><summary>${a}</summary><p>${b}</p></details>`).join('')}</section>`;
     const f = q('#s-f'), msg = q('#s-msg'), ok = () => form.name.trim() && form.phone.trim();
-    f.oninput = e => { const t = e.target; if (t.dataset.item) form.items[t.dataset.item] = t.checked; else if (t.name) form[t.name] = t.value; sync(); msg.textContent = WHATSAPP ? '' : s.nonum; };
+    f.oninput = e => { const t = e.target; if (t.dataset.item) form.items[t.dataset.item] = t.checked; else if (t.name) form[t.name] = t.value; sync(); msg.textContent = note(); };
     f.onsubmit = e => e.preventDefault();
     q('#s-send').onclick = e => { if (!ok()) { e.preventDefault(); msg.textContent = s.need; } };
     q('#s-copy').onclick = async () => { if (!ok()) { msg.textContent = s.need; return; } try { await navigator.clipboard.writeText(text()); msg.textContent = s.copied; } catch { const r = q('#s-raw'); r.hidden = false; r.value = text(); r.select(); msg.textContent = s.failed; } };

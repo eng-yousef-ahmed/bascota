@@ -1,0 +1,8 @@
+{
+  "format": "bascota-theme",
+  "version": 1,
+  "name": { "ar": "بسكوتة", "en": "Bascota" },
+  "colors": { "cocoa": "#2f4a2a", "cream": "#f8f7ec", "butter": "#d4a72c", "berry": "#b9502f", "paper": "#e8ecd8", "ink": "#1b2416", "wall": "#e9eccf", "wood": "#b98f62" },
+  "floors": ["#f4f3dd", "#d8e0a8", "#eef0e0", "#a9bd7c", "#eeece4", "#c7c9b0", "#f6f1e4", "#e3d3a6"],
+  "signs": { "board": { "ar": "فستق طازة", "en": "FRESH PISTACHIO" } }
+}

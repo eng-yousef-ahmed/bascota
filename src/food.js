@@ -1,6 +1,6 @@
 // أكل بخامات مقصوصة من صور المنتجات نفسها، علشان يبان حقيقي
 import * as THREE from 'three';
-import { PHOTO } from './photos.js';
+import { ART as PHOTO } from './photos.js';
 
 export default function makeFood({ G, M, mesh, group, box, cyl, ball, rnd, C }) {
   const imgs = {};

@@ -1,3 +1,7 @@
 [build]
-  command = "mkdir -p public && cp index.html _headers share.jpg manifest.webmanifest icon-192.png icon-512.png public/"
+  command = "mkdir -p public && cp index.html admin.html _headers share.jpg manifest.webmanifest icon-192.png icon-512.png public/"
   publish = "public"
+  functions = "netlify/functions"
+
+[functions]
+  node_bundler = "esbuild"

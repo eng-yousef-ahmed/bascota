@@ -1,5 +1,6 @@
 // موظفين 3D بمفاصل: الجسم من MakeHuman (CC0) والوش من صورهم. شوف tools/build_people.py
 import * as THREE from 'three';
+import { BRAND, num } from './brand.js';
 import DATA from './people/people.json';
 
 const V = THREE.Vector3, Q = THREE.Quaternion;
@@ -10,7 +11,7 @@ const lerpA = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 const HAIR = { baker: 0x8d857c, door: 0x1c120c, rider: 0x1c120c, girl: 0x23150d, cashier: 0x23150d, server: 0x17100b };
 
 export default function makePeople({ group, mesh, M, canvasTex, drawMark }) {
-  const COCOA = 0x4a1e0c, CREAM = 0xeadfc6, BUTTER = 0xe8a22e, WHITE = 0xf6f3ec;
+  const COCOA = num(BRAND.colors.cocoa), CREAM = 0xeadfc6, BUTTER = num(BRAND.colors.butter), WHITE = 0xf6f3ec;
   const cloth = (c, r = .92) => M(c, { roughness: r, plain: true, side: THREE.DoubleSide });
   const loader = new THREE.TextureLoader(), faceMats = {}, geos = {};
   const cap = (g, r, len, m, x, y, z) => mesh(g, new THREE.CapsuleGeometry(r, len, 6, 14), m, x, y, z);
