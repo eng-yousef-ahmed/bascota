@@ -29,6 +29,7 @@ const K = [
   { s: 5, ...pose(V(-4, 3.3, 1.5), V(-4.2, 1.1, -4.6), 54) },
   { s: 5.5, ...pose(V(0, 3.4, 1.3), V(0, 1.2, -4.6), 56) },
   { s: 6, ...pose(V(4, 3.3, 1.5), V(4.1, 1.2, -4.8), 54) },
+  { s: 7, ...pose(V(2.3, 3.1, 1.5), V(5.6, 1.0, 5.0), 52) },
 ];
 function pose(p, q, fov) { const [, yaw, pitch] = look3(p, q); return { p, q, yaw, pitch, fov }; }
 function camAt(s) {
@@ -81,7 +82,7 @@ function applyFx(shadows = true) {
   for (const b of S.bulbs) b.m.emissiveIntensity = b.i * (b.always ? 1 : val.lamp);
   for (const p of S.points) p.l.intensity = p.i * (p.kind === 'oven' ? mix(1.4, .5, L) : val[p.kind] * mix(1.6, .35, L));
   // shelves empty out when the batch is gone
-  S.stock.visible = val.shelf > .02; S.stock.children.forEach((g, i) => g.scale.setScalar(Math.max(.001, smooth(clamp(val.shelf * 1.6 - (i % 5) * .12)))));
+  S.stock.visible = val.shelf > .02; S.tags.group.visible = val.shelf > .5; S.stock.children.forEach((g, i) => g.scale.setScalar(Math.max(.001, smooth(clamp(val.shelf * 1.6 - (i % 5) * .12)))));
   // shutter rolls up into the lintel
   const open = smooth(val.door); S.slats.forEach((sl, i) => { const y = .12 + i * .225, top = mix(2.95, 1.0, clamp(Math.abs(pos - 2))); const ny = y + open * top; sl.position.y = Math.min(ny, top); sl.visible = ny <= top + .12; });
   const f = smooth(clamp(1 - Math.abs(pos - 2) * 1.9)); S.facade.visible = f > .01; S.facade.scale.y = Math.max(.001, f);
@@ -90,7 +91,7 @@ function applyFx(shadows = true) {
 
 /* ---------- moving ---------- */
 function go(n) {
-  n = clamp(n, 0, 6); closePins(); openBox(false);
+  n = clamp(n, 0, 7); closePins(); openBox(false);
   if (tw ? tw.to === n : Math.abs(pos - n) < .002) return;
   const d = Math.abs(n - pos);
   tw = { from: pos, to: n, t: 0, d: reduce ? .01 : Math.min(4.2, .8 + d * .75) }; vel = 0; look.tx = look.ty = 0;
@@ -105,7 +106,7 @@ function step(dt) {
   if (tw) { tw.t = Math.min(1, tw.t + dt / tw.d); const u = tw.t; pos = mix(tw.from, tw.to, u < .5 ? mix(2 * u * u, smooth(u), .5) : mix(1 - 2 * (1 - u) ** 2, smooth(u), .5)); if (u >= 1) { pos = tw.to; tw = null; } }
   else {
     if (walk && pos >= 1) vel = mix(vel, walk * .65, Math.min(1, dt * 6)); else if (!wheelT) vel *= Math.exp(-dt * 5);
-    if (Math.abs(vel) > .02) { pos = clamp(pos + vel * dt, 1, 6); look.tx *= Math.exp(-dt * 3); look.ty *= Math.exp(-dt * 3); if (was < 2.5 && pos >= 2.5) set('door', true); }
+    if (Math.abs(vel) > .02) { pos = clamp(pos + vel * dt, 1, 7); look.tx *= Math.exp(-dt * 3); look.ty *= Math.exp(-dt * 3); if (was < 2.5 && pos >= 2.5) set('door', true); }
     else { vel = 0; if (!walk && !wheelT && Math.abs(pos - near()) > .002) { const d = near() - pos; pos += d * Math.min(1, dt * 4); if (Math.abs(near() - pos) < .002) pos = near(); } }
   }
   let fxMoving = false;
@@ -127,7 +128,8 @@ const PINS = [
   [it('butter', 7.6, 1.95, 2.55), it('choc', 3.6, 1.15, 2.6), it('butter', 4.95, 1.1, 2.6), it('choc', 7.6, 1.1, 4.2), to(4, .5, 1.9, -0.6)],
   [it('maamoul', -7.6, 1.85, 4.95), it('maamoulg', -7.6, 1.85, 3.65), it('kunafa', -5.8, 1.2, 2.5), it('basbousa', -4.6, 1.2, 2.5), it('baklava', -3.4, 1.2, 2.5), to(5, -2.4, 1.6, .2)],
   [it('cinnamon', -2.2, 1.55, -5.1), it('donut', -2.2, 1.05, -5.1), it('croissant', -2.2, .55, -5.1), it('fiteer', -4.7, 1.1, -2.4), to(6, -.2, 1.5, -2.2)],
-  [it('choccake', 2.2, 1.55, -4.6), it('cheesecake', 4, 2.0, -4.3), it('pound', 5.8, 1.55, -4.6), it('muffin', 5.5, 2.0, -5.7), it('waffle', 3.4, 1.25, -2.3), it('brownie', 4.6, 1.25, -2.3), to(3, 6.6, 1.5, .1)],
+  [it('choccake', 2.2, 1.55, -4.6), it('cheesecake', 4, 2.0, -4.3), it('pound', 5.8, 1.55, -4.6), it('muffin', 5.5, 2.0, -5.7), it('waffle', 3.4, 1.25, -2.3), it('brownie', 4.6, 1.25, -2.3), to(3, 6.6, 1.5, .1), to(7, 6.9, 1.2, -.4)],
+  [{ pay: true, at: V(5.05, 1.6, 4.75) }, to(3, 6.9, 1.5, 2.6)],
 ];
 const pinsEl = $('#pins'); const all = [];
 PINS.forEach((list, n) => list.forEach(p => {
@@ -138,11 +140,12 @@ const num = n => lang === 'ar' ? n.toLocaleString('ar-EG') : String(n);
 function pinsText() {
   for (const p of all) {
     if (p.to !== undefined) { p.el.innerHTML = `<button class="tag l">${NODES[p.to][lang][0]}</button>`; p.el.firstChild.onclick = () => go(p.to); continue; }
+    if (p.pay) { p.el.innerHTML = `<button class="tag l">${t().pay}</button>`; p.el.firstChild.onclick = () => openBox(true); continue; }
     const [name, desc] = P[p.id][lang];
     p.el.innerHTML = `<button class="dot" aria-label="${name}" aria-expanded="false"></button><div class="card pop"><img src="${PHOTO[p.id]}" alt=""><h3 class="d">${name}</h3><p>${desc}</p><div class="row"><b>${money(P[p.id].e)}</b><button class="cta l" ${on.shelf ? '' : 'disabled'}>${on.shelf ? t().add : t().soon}</button></div></div>`;
     p.el.firstChild.onclick = () => { const o = p.el.classList.contains('open'); closePins(); if (!o) { p.el.classList.add('open'); p.el.firstChild.setAttribute('aria-expanded', 'true'); } dirty = true; };
     const c = p.el.querySelector('.cta');
-    c.onclick = () => { cart[p.id] = Math.min(99, (cart[p.id] || 0) + 1); cartUI(); const k = $('#cnt'); k.classList.remove('hit'); void k.offsetWidth; k.classList.add('hit'); c.textContent = t().added; setTimeout(() => c.textContent = on.shelf ? t().add : t().soon, 900); };
+    c.onclick = () => addTo(p.id, c);
   }
 }
 /* ---------- menu, room photos, product sheet ---------- */
@@ -159,7 +162,17 @@ $('#svcbtn').onclick = () => openServices(true);
 $('#svcx').onclick = () => openServices(false);
 const overlay = () => !menu.hidden || !svc.hidden;
 const addLabel = () => on.shelf ? t().add : t().soon;
+// صورة المنتج بتطير للسلة
+function fly(id, from) {
+  const target = !menu.hidden ? $('#menubox') : $('#boxbtn'), a = from.getBoundingClientRect(), b = target.getBoundingClientRect();
+  const note = $('#toast'); note.textContent = `✓ ${P[id][lang][0]} ${t().added1}`; note.hidden = false; clearTimeout(note.timer); note.timer = setTimeout(() => note.hidden = true, 1800);
+  if (reduce || !a.width) return;
+  const im = document.createElement('img'); im.src = PHOTO[id]; im.alt = ''; im.className = 'fly'; im.style.left = `${a.left + a.width / 2 - 32}px`; im.style.top = `${a.top + a.height / 2 - 32}px`; document.body.append(im);
+  const dx = b.left + b.width / 2 - a.left - a.width / 2, dy = b.top + b.height / 2 - a.top - a.height / 2;
+  im.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${dx * .5}px,${dy * .5 - 90}px) scale(.9)`, opacity: 1, offset: .5 }, { transform: `translate(${dx}px,${dy}px) scale(.2)`, opacity: .4 }], { duration: 750, easing: 'ease-in-out' }).onfinish = () => im.remove();
+}
 function addTo(id, btn) {
+  fly(id, btn);
   cart[id] = Math.min(99, (cart[id] || 0) + 1); cartUI(); const k = $('#cnt'); k.classList.remove('hit'); void k.offsetWidth; k.classList.add('hit');
   btn.textContent = t().added; setTimeout(() => btn.textContent = addLabel(), 900);
 }
@@ -209,6 +222,7 @@ sheet.onclick = e => { if (e.target === sheet || e.target.closest('.x')) openShe
 $('#menubtn').onclick = () => openMenu(true);
 $('#menux').onclick = () => openMenu(false);
 $('#menubox').onclick = () => openBox(true);
+$('#next').onclick = () => { const r = tw ? tw.to : near(); r >= 7 ? openBox(true) : go(r + 1); };
 $('#headmenu').onclick = () => { const r = tw ? tw.to : near(), c = ROOM_CATS[r]; openMenu(true, c?.length === 1 ? c[0] : 'all'); };
 
 function closePins() { document.querySelectorAll('.pin.open').forEach(p => { p.classList.remove('open'); p.firstChild.setAttribute('aria-expanded', 'false'); }); }
@@ -220,7 +234,7 @@ function placePins() {
     if (show) { tmp.copy(p.at).project(camera); x = (tmp.x * .5 + .5) * W; y = (.5 - tmp.y * .5) * H; show = tmp.z < 1 && x > 24 && x < W - 24 && y > 70 && y < H - (W < 821 && ROOM_CATS[n] ? 250 : 100); }
     p.el.classList.toggle('off', !show); if (!show) { p.el.classList.remove('open'); continue; }
     p.el.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`;
-    if (p.to === undefined) { const pw = Math.min(290, W - 24); const left = clamp(x - pw / 2, 12, W - pw - 12); const pop = p.el.lastChild; pop.style.left = (left - x) + 'px'; pop.style.width = pw + 'px'; p.el.classList.toggle('down', y < H * .45); }
+    if (p.to === undefined && !p.pay) { const pw = Math.min(290, W - 24); const left = clamp(x - pw / 2, 12, W - pw - 12); const pop = p.el.lastChild; pop.style.left = (left - x) + 'px'; pop.style.width = pw + 'px'; p.el.classList.toggle('down', y < H * .45); }
   }
 }
 
@@ -249,6 +263,7 @@ function ui() {
   if (r !== headNow) {
     fillRail(r);
     headNow = r; head.classList.remove('sw'); void head.offsetWidth; head.firstElementChild.textContent = n[lang][1]; head.querySelector('p').textContent = n[lang][2]; head.classList.add('sw');
+    $('#next').hidden = r < 2; $('#next').textContent = r >= 7 ? t().pay : `${t().next}: ${NODES[r + 1][lang][0]}`; $('#headmenu').hidden = r === 7 || (r === 2 && W < 821);
     if (r > 1) lastRoom = r; NODES.forEach((N, i) => N.chip && N.chip.setAttribute('aria-current', i === r));
     if (W < 821 && n.chip) n.chip.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
     document.querySelectorAll('.modes button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === 'walk' ? r > 1 : +b.dataset.m === r));
@@ -309,16 +324,25 @@ function setLang(l) {
   NODES.forEach(n => n.chip && (n.chip.textContent = n[l][0]));
   FX.forEach(f => { f.el.innerHTML = `<span>${f[l]}</span><i></i>`; f.el.setAttribute('aria-checked', on[f.id]); });
   $('#word').textContent = s.brand; $('#boxt').textContent = s.cart; $('#lang').textContent = l === 'ar' ? 'EN' : 'ع';
-  headNow = -1; hintNow = undefined; railFor = ''; $('#menubtn').textContent = s.menu; $('#svcbtn').textContent = serviceTitle(l); $('#svchelp').textContent = X[l].help; if (!svc.hidden) services.draw(l); $('#headmenu').textContent = s.see; openSheet(null); pop.hidden = true; pinsText(); drawMap(); drawMenu(); cartUI(); dirty = true;
+  headNow = -1; hintNow = undefined; railFor = ''; $('#menubtn').textContent = s.menu; $('#svcbtn').textContent = serviceTitle(l); $('#svchelp').textContent = X[l].help; if (!svc.hidden) services.draw(l); $('#headmenu').textContent = s.see; openSheet(null); pop.hidden = true; S && writeTags(); pinsText(); drawMap(); drawMenu(); cartUI(); dirty = true;
 }
 $('#lang').onclick = () => setLang(lang === 'ar' ? 'en' : 'ar');
+
+const writeTags = () => S.tags.write(id => [P[id][lang][0], money(P[id].e)], lang);
+// الضغط على بطاقة السعر يفتح المنتج
+const ray = new THREE.Raycaster();
+function pick(e) {
+  if (!S || !S.tags.group.visible) return null;
+  ray.setFromCamera({ x: e.clientX / W * 2 - 1, y: 1 - e.clientY / H * 2 }, camera);
+  return ray.intersectObjects(S.tags.meshes, false)[0]?.object.userData.id;
+}
 
 /* ---------- input ---------- */
 let drag = null;
 cv.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, lx: look.tx, ly: look.ty, m: 0 }; cv.setPointerCapture(e.pointerId); cv.classList.add('drag'); openBox(false); });
-cv.addEventListener('pointermove', e => { mouse.x = e.clientX / W - .5; mouse.y = e.clientY / H - .5; if (!drag) return; drag.m = Math.max(drag.m, Math.hypot(e.clientX - drag.x, e.clientY - drag.y));
+cv.addEventListener('pointermove', e => { mouse.x = e.clientX / W - .5; mouse.y = e.clientY / H - .5; if (!drag) { if (e.pointerType === 'mouse') cv.style.cursor = pick(e) ? 'pointer' : ''; return; } drag.m = Math.max(drag.m, Math.hypot(e.clientX - drag.x, e.clientY - drag.y));
   const dx = (e.clientX - drag.x) / W, dy = (e.clientY - drag.y) / H, k = pos < 1.5 ? -2.2 : 1.5; look.tx = drag.lx + dx * k; look.ty = drag.ly + dy * (pos < 1.5 ? -1 : .9); if (drag.m > 30) hinted = 3; });
-const end = () => { if (drag && drag.m < 6) closePins(); drag = null; cv.classList.remove('drag'); };
+const end = e => { if (drag && drag.m < 6) { closePins(); const id = e.type === 'pointerup' && pick(e); if (id) openSheet(id); } drag = null; cv.classList.remove('drag'); };
 cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
 cv.addEventListener('wheel', e => { e.preventDefault(); if (pos < 1 || (tw && tw.to < 1)) return; tw = null; closePins(); vel = clamp(vel + e.deltaY * .0022, -.8, .8); wheelT = .14; hinted++; }, { passive: false });
 addEventListener('keydown', e => {
@@ -345,7 +369,7 @@ async function start() {
   sun = new THREE.DirectionalLight(0xffedd0, 2); sun.position.set(-7, 16, 10); sun.castShadow = true;
   const sc = sun.shadow.camera; sc.left = sc.bottom = -15; sc.right = sc.top = 15; sun.shadow.mapSize.setScalar(Math.min(innerWidth, innerHeight) < 700 ? 2048 : 4096); sun.shadow.bias = -.0005; sun.shadow.normalBias = .03; sun.shadow.radius = 4; scene.add(sun);
   const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), .04).texture; pm.dispose();
-  S = buildScene(scene);
+  S = buildScene(scene); writeTags();
   // المؤثرات التقيلة للكمبيوتر بس؛ وبتتقفل لوحدها لو الجهاز بطيء
   if (matchMedia('(pointer:fine)').matches && Math.min(innerWidth, innerHeight) >= 600) { try { post = makePost(renderer, scene, camera); } catch {} }
   size(); applyFx();

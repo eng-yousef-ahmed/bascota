@@ -77,6 +77,31 @@ function frame(p, x, y, z, ry, ar, en) {
   plane(p, 1.5, .9, t, x, y, z, ry, { transparent: false });
 }
 
+// بطاقات الأسعار: [المنتج, x, y, z, ركن الكاميرا]
+const TAGS = [
+  ['butter', 7.42, 1.45, 2.55, 3], ['choc', 7.42, .75, 4.2, 3],
+  ['maamoul', -7.42, 1.5, 4.95, 4], ['maamoulg', -7.42, 1.5, 3.65, 4], ['kunafa', -5.17, 1.14, 2.5, 4], ['basbousa', -3.99, 1.14, 2.5, 4], ['baklava', -2.75, 1.14, 2.5, 4],
+  ['croissant', -2.2, .33, -5.08, 5], ['donut', -2.2, .83, -5.08, 5], ['cinnamon', -2.2, 1.33, -5.08, 5], ['danish', -2.2, 1.83, -5.08, 5], ['fiteer', -4.65, 1.07, -1.72, 5],
+  ['muffin', 1.6, 1.65, -5.4, 6], ['swiss', 2.2, 1.65, -5.4, 6], ['pound', 3.4, 1.65, -5.4, 6], ['cheesecake', 4.6, 1.65, -5.4, 6], ['choccake', 2.2, 1.05, -4.14, 6],
+  ['waffle', 3.15, 1.07, -1.76, 6], ['pancake', 3.85, 1.07, -1.76, 6], ['brownie', 4.65, 1.07, -1.76, 6],
+];
+const EYE = { 3: [.3, 3.3], 4: [-.3, 3.3], 5: [-4, 1.5], 6: [4, 1.5] };
+function priceTags(world) {
+  const g = group(world); g.userData.keep = true;
+  const list = TAGS.map(([id, x, y, z, room]) => {
+    const c = document.createElement('canvas'); c.width = 384; c.height = 192;
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(.46, .23), new THREE.MeshBasicMaterial({ map: t, toneMapped: false, color: 0xe9e2d6 }));
+    m.position.set(x, y, z); m.rotation.set(-.22, Math.atan2(EYE[room][0] - x, EYE[room][1] - z), 0, 'YXZ'); m.userData.id = id; g.add(m);
+    return { id, c, t, m };
+  });
+  const write = (text, lang) => { for (const { id, c, t } of list) { const x = c.getContext('2d'), [name, price] = text(id);
+    x.fillStyle = '#fffaf2'; x.fillRect(0, 0, 384, 192); x.strokeStyle = '#4a1e0c'; x.lineWidth = 10; x.strokeRect(5, 5, 374, 182); x.fillStyle = '#e8a22e'; x.fillRect(10, 10, 364, 20);
+    x.textAlign = 'center'; x.textBaseline = 'middle'; x.direction = lang === 'ar' ? 'rtl' : 'ltr';
+    x.fillStyle = '#4a1e0c'; x.font = '700 44px Alexandria'; x.fillText(name, 192, 76, 350); x.fillStyle = '#b8321f'; x.font = '800 62px Alexandria'; x.fillText(price, 192, 142, 350); t.needsUpdate = true; } };
+  return { meshes: list.map(l => l.m), group: g, write };
+}
+
 export function buildScene(scene) {
   seed = 7;
   const swing = [], steam = [];
@@ -220,6 +245,20 @@ export function buildScene(scene) {
   const tb = group(world, 5.6, 0, 7.2); cyl(tb, .55, .55, .05, C.wood, 0, .76, 0, 40); cyl(tb, .04, .04, .76, C.cocoa, 0, .38, 0); cyl(tb, .28, .3, .04, C.cocoa, 0, .02, 0);
   pancake(tb, -.2, .785, 0); cheesecake(tb, .24, .785, .1, .5);
 
+  /* ---- الكاشير ---- */
+  const till = counter(world, 5.4, 4.75, 1.9, .7, 0, C.cocoa);
+  box(till, .34, .1, .3, 0x2b2320, -.35, 1.0, 0, .02); const scr = box(till, .4, .28, .04, 0x2b2320, -.35, 1.25, .08, .02); scr.rotation.x = .2;
+  box(till, .14, .05, .2, 0x2b2320, .12, .975, -.12, .02); box(till, .1, .01, .07, 0x9dbb5a, .12, 1.005, -.15, 0);
+  for (const [x, h] of [[.5, .36], [.76, .28]]) { box(till, .22, h, .16, 0xd9b27c, x, .95 + h / 2, .04, .01, { plain: true }); plane(till, .17, .17, canvasTex(256, 256, q => drawMark(q, 128, 128, 105)), x, .95 + h / 2, -.045, Math.PI); }
+  const pay = canvasTex(640, 220, (c, w, h) => { c.fillStyle = '#4a1e0c'; c.beginPath(); c.roundRect(0, 0, w, h, 40); c.fill(); c.textAlign = 'center'; c.fillStyle = '#fbf3e4'; c.direction = 'rtl'; c.font = '800 96px Alexandria'; c.fillText('الكاشير', w / 2, 112); c.direction = 'ltr'; c.fillStyle = '#e8a22e'; c.font = '900 60px Archivo'; c.fillText('PAY HERE', w / 2, 190); });
+  plane(world, 1.3, .45, pay, 5.4, .55, 4.34, Math.PI);
+  /* ---- يفط الأقسام وزجاج العرض ---- */
+  frame(world, -4.2, 3.0, -5.9, 0, 'المخبوزات', 'PASTRIES');
+  frame(world, 4, 3.55, -5.9, 0, 'وافل وكيك', 'DESSERTS');
+  const glass = (x, z, w, d) => { const o = { transparent: true, opacity: .13, roughness: .02, metalness: .2, envMapIntensity: 2.5, depthWrite: false, plain: true }; box(world, w, .3, .015, 0xffffff, x, 1.1, z + d / 2, 0, o).castShadow = false; box(world, w, .025, .04, C.butter, x, 1.26, z + d / 2, .01, { metalness: .8, roughness: .25, plain: true }); for (const s of [-1, 1]) box(world, .03, .32, .03, C.butter, x + s * w / 2, 1.11, z + d / 2, .005, { metalness: .8, roughness: .25, plain: true }); };
+  glass(-4.6, 2.5, 3.6, 1.1); glass(4, -4.6, 5, .7);
+  const tags = priceTags(world);
+
   /* ---- الفريق ---- */
   const rider = PP.rider(world, -3.25, 8.9, 0);
   // على الشاشة الطولية المكنة تقف قدام الباب علشان تبان
@@ -228,7 +267,7 @@ export function buildScene(scene) {
   const crew = [
     PP.person(world, 'door', [[-1.6, 7, 6, 'welcome', 0], [-1.6, 7, 2, 'stand', .3], [-1.15, 7.5, 4, 'welcome', -.15]], { hat: 'chef' }),
     PP.person(world, 'girl', [[3.2, -3.3, 6, 'work', 0], [4.1, -3.7, 3.5, 'place', Math.PI], [5.0, -3.3, 6, 'work', -.2]], { hat: 'net' }),
-    PP.person(world, 'cashier', [[6.0, 2.5, 5, 'offer', -L], [6.7, 3.9, 3, 'place', L], [6.2, 1.4, 3, 'offer', -L + .4]], { hat: 'cap', prop: 'box' }),
+    PP.person(world, 'cashier', [[5.2, 5.5, 8, 'offer', Math.PI], [6.75, 5.45, .3, 'stand', L], [6.75, 3.9, 3, 'place', L], [6.75, 5.45, .3, 'stand', -L]], { hat: 'cap', prop: 'box' }),
     PP.person(world, 'baker', [[-4.1, -3.45, 9, 'knead', 0], [-2.35, -4.6, 3.5, 'place', Math.PI], [-3.1, -3.6, 3, 'stand', .1]], { hat: 'skull', prop: 'tray' }),
     PP.person(world, 'server', [[-6.8, 1.9, 4, 'work', L], [-6.8, 3.7, 4, 'welcome', L - .2], [-6.95, 1.1, 3, 'stand', L]], { hat: 'cap', hatColor: 0x5a3418 }),
     rider,
@@ -265,5 +304,5 @@ export function buildScene(scene) {
   bake(world); stock.children.forEach(bake); bake(facade);
   for (const h of swing) bake(h);
   crew.forEach(c => c.step(0));
-  return { animate, placeRider, face: (cam, lit) => crew.forEach(c => c.face(cam, lit)), world, stock, facade, shutter, slats, neon, bulbs, points, tubes };
+  return { animate, placeRider, tags, face: (cam, lit) => crew.forEach(c => c.face(cam, lit)), world, stock, facade, shutter, slats, neon, bulbs, points, tubes };
 }
